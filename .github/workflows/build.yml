@@ -24,6 +24,16 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/snapflow-native
+
       - name: Verify EN/ZH string key parity
         run: |
           python3 -c '
@@ -33,6 +43,9 @@ jobs:
           assert en == zh, f"Mismatch: en-zh={en-zh}, zh-en={zh-en}"
           print(f"Strings parity OK: {len(en)} keys")
           '
+
+      - name: Run Rust unit tests
+        run: cargo test --manifest-path rust/snapflow-native/Cargo.toml
 
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest
@@ -47,6 +60,7 @@ jobs:
 
       - name: Build Debug & Split Release APKs
         env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
           KEYSTORE_FILE: release.keystore
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}

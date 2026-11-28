@@ -48,7 +48,8 @@ For signed release builds, provide `keystore.properties` (`storeFile`, `storePas
 | `CaptureAction.kt` | `CaptureAction` enum & pure-Kotlin `CaptureGeometryMath` (`CaptureGeometryMathTest.kt`) |
 | `ScrollCaptureService.kt` / `AutoTouchGuard.kt` | Accessibility capture lifecycle, single-frame & scroll sessions, speed profiles, shade wait, pipelined auto-scroll, instant outside-touch handoff (`AutoTouchGuardTest.kt`) |
 | `CaptureOverlayController.kt` / `CountdownOverlayController.kt` / `AssistOverlayController.kt` | Draggable Monet top/bottom control pill, delayed countdown badge, and screenshot assist mini-pill |
-| `StitchEngine.kt` / `ScrollStitcher.kt` / `StitchDiagnostics.kt` | Frame alignment (`StitchEngineTest.kt`), Frame-1 auto-rebase, disk-backed strip spill, and exportable diagnostics |
+| `StitchEngine.kt` / `ScrollStitcher.kt` / `NativeStitchBridge.kt` | Frame alignment (`StitchEngineTest.kt`), zero-copy JNI dispatch to Rust (`rust/snapflow-native/`), Frame-1 auto-rebase, disk-backed strip spill, and exportable diagnostics (`StitchDiagnostics.kt`) |
+| `rust/snapflow-native/` | Native Rust `libsnapflow_native.so` (`AndroidBitmap_lockPixels` zero-copy RGB signature extraction, SIMD-friendly `row_diff`, and O(n) trimmed L1 matching with automatic Kotlin fallback) |
 | `RegionSelectionView.kt` / `RegionCaptureActivity.kt` | Interactive freehand/aspect-locked region capture flow |
 | `PreviewActivity.kt` / `LongCropView.kt` / `ImageEditor.kt` | Tiled viewer, 4-edge crop, Mosaic/Annotate tools, Undo/Redo, 2-finger zoom/pan, Beautify frames, visual Split lines & per-page editor |
 | `TextQrRecognizer.kt` | Offline ML Kit Chinese+Latin OCR & ZXing QR/barcode recognizer |

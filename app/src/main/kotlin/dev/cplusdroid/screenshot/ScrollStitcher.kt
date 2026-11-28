@@ -508,6 +508,11 @@ class ScrollStitcher(
     }
 
     private fun extractSignature(bmp: Bitmap): StitchEngine.FrameSignature {
+        NativeStitchBridge.extractSignature(bmp, StitchEngine.DEFAULT_COLS)?.let { return it }
+        return extractSignatureKotlin(bmp)
+    }
+
+    private fun extractSignatureKotlin(bmp: Bitmap): StitchEngine.FrameSignature {
         val w = bmp.width
         val h = bmp.height
         val cols = StitchEngine.DEFAULT_COLS

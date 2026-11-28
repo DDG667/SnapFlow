@@ -58,7 +58,8 @@ adb shell settings put secure accessibility_enabled 1
 | `AppPrefs.kt` | 集中偏好存储（模式、速度档、裁状态栏、导出格式与画质、系统截屏联动、诊断日志、悬浮条停靠位置） |
 | `CaptureAction.kt` | 截图动作枚举与纯 Kotlin 几何计算 `CaptureGeometryMath`（`CaptureGeometryMathTest.kt` 覆盖） |
 | `ScrollCaptureApp.kt` / `EdgeToEdge.kt` | 启用 `DynamicColors` 与统一 Edge-to-Edge 系统栏外观适配 |
-| `StitchEngine.kt` / `ScrollStitcher.kt` | 纯 Kotlin 全帧匹配（`StitchEngineTest.kt` 覆盖）、分屏窗口裁切、磁盘溢流拼接与自动去状态栏/底条 |
+| `StitchEngine.kt` / `ScrollStitcher.kt` / `NativeStitchBridge.kt` | 滚动帧匹配与特征提取（优先走 Rust JNI 原生加速 `libsnapflow_native.so`，含 Kotlin 纯实现兜底；`StitchEngineTest.kt` + `cargo test` 双重覆盖） |
+| `rust/snapflow-native/` | Rust 原生计算库（`AndroidBitmap_lockPixels` 零拷贝特征提取 + 向量化 `row_diff` + O(n) 截断误差选择） |
 | `CaptureOverlayController.kt` | 可上下拖动停靠的 Material 3 Monet 悬浮控制胶囊 |
 | `ScreenshotObserver.kt` / `AssistOverlayController.kt` | MediaStore 系统截屏监听与快捷辅助浮窗 |
 | `ScrollCaptureService.kt` | 无障碍长截图流水线、单帧抓拍、分屏边界查找与手势注入 |

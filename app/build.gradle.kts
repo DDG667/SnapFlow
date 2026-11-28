@@ -6,6 +6,8 @@ plugins {
 }
 
 val enableAbiSplits = providers.gradleProperty("splitApks").orNull == "true"
+val skipRustBuild = providers.gradleProperty("skipRust").orNull == "true"
+val generatedJniLibsDir = layout.buildDirectory.dir("generated/jniLibs")
 
 val keystoreProps = Properties().apply {
     val file = rootProject.file("keystore.properties")
@@ -87,6 +89,34 @@ android {
     buildFeatures {
         viewBinding = true
     }
+
+    sourceSets.getByName("main") {
+        jniLibs.srcDir(generatedJniLibsDir)
+    }
+}
+
+val buildRustNative by tasks.registering(Exec::class) {
+    onlyIf { !skipRustBuild }
+    val crateDir = rootProject.file("rust/snapflow-native")
+    val outDir = generatedJniLibsDir.get().asFile
+    inputs.file(File(crateDir, "Cargo.toml"))
+    inputs.file(File(crateDir, "build.rs"))
+    inputs.dir(File(crateDir, "src"))
+    inputs.file(rootProject.file("scripts/build-rust-android.sh"))
+    val lockFile = File(crateDir, "Cargo.lock")
+    if (lockFile.isFile) {
+        inputs.file(lockFile)
+    }
+    outputs.dir(outDir)
+    commandLine(
+        "bash",
+        rootProject.file("scripts/build-rust-android.sh").absolutePath,
+        outDir.absolutePath
+    )
+}
+
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach {
+    dependsOn(buildRustNative)
 }
 
 kotlin {

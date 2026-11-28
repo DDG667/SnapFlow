@@ -11,3 +11,4 @@ keystore.properties
 *.keystore
 *.jks
 .kotlin/
+rust/*/target/

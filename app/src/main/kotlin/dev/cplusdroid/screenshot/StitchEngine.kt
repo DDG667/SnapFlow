@@ -61,6 +61,16 @@ object StitchEngine {
         safeTop: Int,
         safeBottom: Int
     ): MatchOutcome {
+        return NativeStitchBridge.match(prev, curr, safeTop, safeBottom)
+            ?: matchKotlin(prev, curr, safeTop, safeBottom)
+    }
+
+    internal fun matchKotlin(
+        prev: FrameSignature,
+        curr: FrameSignature,
+        safeTop: Int,
+        safeBottom: Int
+    ): MatchOutcome {
         val maxH = min(prev.height, curr.height)
         val top = safeTop.coerceIn(0, maxH)
         val bottom = safeBottom.coerceIn(top, maxH)

@@ -60,4 +60,4 @@ For signed release builds, provide `keystore.properties` (`storeFile`, `storePas
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+GNU General Public License v3.0 (GPL-3.0) — see [LICENSE](LICENSE). Upstream MIT notice for derived portions is preserved in [NOTICE](NOTICE).

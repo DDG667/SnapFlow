@@ -19,5 +19,5 @@ plugins {
     id("org.jetbrains.kotlin.android") version "2.2.20" apply false
 }
 
-rootProject.name = "android-scroll-capture"
+rootProject.name = "SnapFlow"
 include(":app")

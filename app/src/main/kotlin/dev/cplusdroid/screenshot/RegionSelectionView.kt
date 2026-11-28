@@ -46,6 +46,9 @@ class RegionSelectionView @JvmOverloads constructor(
     private var dragMode = DragMode.NONE
     private var downX = 0f
     private var downY = 0f
+    private var loupeViewX = 0f
+    private var loupeViewY = 0f
+    private var showLoupe = false
 
     var onSelectionChanged: ((Rect) -> Unit)? = null
 
@@ -88,6 +91,23 @@ class RegionSelectionView @JvmOverloads constructor(
         textAlign = Paint.Align.CENTER
     }
     private val badgeRect = RectF()
+    private val loupeClipPath = android.graphics.Path()
+    private val loupeSrcRect = Rect()
+    private val loupeDstRect = RectF()
+    private val loupeBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.BLACK
+        style = Paint.Style.FILL
+    }
+    private val loupeRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = colorPrimary
+        style = Paint.Style.STROKE
+        strokeWidth = 2.5f * density
+    }
+    private val loupeCrossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(210, 255, 255, 255)
+        style = Paint.Style.STROKE
+        strokeWidth = 1.2f * density
+    }
     private val leftExclRect = Rect()
     private val rightExclRect = Rect()
     private val exclusionRects = listOf(leftExclRect, rightExclRect)
@@ -207,6 +227,9 @@ class RegionSelectionView @JvmOverloads constructor(
         canvas.drawRect(selRect, borderPaint)
         drawCornerBrackets(canvas)
         drawSizeBadge(canvas)
+        if (showLoupe) {
+            drawMagnifierLoupe(canvas, bmp)
+        }
 
         val exclHalfW = (32f * density).roundToInt()
         val exclHalfH = (80f * density).roundToInt()
@@ -269,6 +292,50 @@ class RegionSelectionView @JvmOverloads constructor(
         canvas.drawText(label, cx, textY, badgeTextPaint)
     }
 
+    private fun drawMagnifierLoupe(canvas: Canvas, bmp: Bitmap) {
+        if (imageBounds.width() <= 0f || imageBounds.height() <= 0f) return
+        val radius = 46f * density
+        val zoom = 2.4f
+        val verticalOffset = 76f * density
+        val minTop = imageBounds.top + radius + 6f * density
+        val centerY = if (loupeViewY - verticalOffset >= minTop) {
+            loupeViewY - verticalOffset
+        } else {
+            (loupeViewY + verticalOffset).coerceAtMost(imageBounds.bottom - radius - 6f * density)
+        }
+        val centerX = loupeViewX.coerceIn(
+            imageBounds.left + radius + 6f * density,
+            (imageBounds.right - radius - 6f * density).coerceAtLeast(imageBounds.left + radius + 6f * density)
+        )
+
+        val focusU = ((loupeViewX - imageBounds.left) / imageBounds.width()).coerceIn(0f, 1f)
+        val focusV = ((loupeViewY - imageBounds.top) / imageBounds.height()).coerceIn(0f, 1f)
+        val srcCenterX = focusU * bmp.width
+        val srcCenterY = focusV * bmp.height
+        val srcHalfW = (radius / zoom) * (bmp.width / imageBounds.width())
+        val srcHalfH = (radius / zoom) * (bmp.height / imageBounds.height())
+
+        val sL = (srcCenterX - srcHalfW).roundToInt().coerceIn(0, max(0, bmp.width - 2))
+        val sT = (srcCenterY - srcHalfH).roundToInt().coerceIn(0, max(0, bmp.height - 2))
+        val sR = (srcCenterX + srcHalfW).roundToInt().coerceIn(sL + 1, bmp.width)
+        val sB = (srcCenterY + srcHalfH).roundToInt().coerceIn(sT + 1, bmp.height)
+        loupeSrcRect.set(sL, sT, sR, sB)
+        loupeDstRect.set(centerX - radius, centerY - radius, centerX + radius, centerY + radius)
+
+        canvas.save()
+        loupeClipPath.reset()
+        loupeClipPath.addCircle(centerX, centerY, radius, android.graphics.Path.Direction.CW)
+        canvas.drawCircle(centerX, centerY, radius, loupeBgPaint)
+        canvas.clipPath(loupeClipPath)
+        canvas.drawBitmap(bmp, loupeSrcRect, loupeDstRect, bmpPaint)
+        val crossArm = 10f * density
+        canvas.drawLine(centerX - crossArm, centerY, centerX + crossArm, centerY, loupeCrossPaint)
+        canvas.drawLine(centerX, centerY - crossArm, centerX, centerY + crossArm, loupeCrossPaint)
+        canvas.restore()
+
+        canvas.drawCircle(centerX, centerY, radius, loupeRingPaint)
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (imageBounds.isEmpty) return false
         val minViewDim = 40f * density
@@ -281,6 +348,8 @@ class RegionSelectionView @JvmOverloads constructor(
                 if (dragMode != DragMode.NONE) {
                     performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 }
+                updateLoupeAnchor(downX, downY)
+                invalidate()
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
@@ -345,17 +414,63 @@ class RegionSelectionView @JvmOverloads constructor(
                     }
                     DragMode.NONE -> Unit
                 }
+                updateLoupeAnchor(x, y)
                 invalidate()
                 notifyChanged()
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 dragMode = DragMode.NONE
+                showLoupe = false
                 invalidate()
                 return true
             }
         }
         return super.onTouchEvent(event)
+    }
+
+    private fun updateLoupeAnchor(touchX: Float, touchY: Float) {
+        showLoupe = dragMode != DragMode.NONE && dragMode != DragMode.MOVE
+        if (!showLoupe) return
+        when (dragMode) {
+            DragMode.LEFT -> {
+                loupeViewX = selRect.left
+                loupeViewY = touchY
+            }
+            DragMode.RIGHT -> {
+                loupeViewX = selRect.right
+                loupeViewY = touchY
+            }
+            DragMode.TOP -> {
+                loupeViewX = touchX
+                loupeViewY = selRect.top
+            }
+            DragMode.BOTTOM -> {
+                loupeViewX = touchX
+                loupeViewY = selRect.bottom
+            }
+            DragMode.TOP_LEFT -> {
+                loupeViewX = selRect.left
+                loupeViewY = selRect.top
+            }
+            DragMode.TOP_RIGHT -> {
+                loupeViewX = selRect.right
+                loupeViewY = selRect.top
+            }
+            DragMode.BOTTOM_LEFT -> {
+                loupeViewX = selRect.left
+                loupeViewY = selRect.bottom
+            }
+            DragMode.BOTTOM_RIGHT -> {
+                loupeViewX = selRect.right
+                loupeViewY = selRect.bottom
+            }
+            DragMode.NEW_RECT -> {
+                loupeViewX = touchX
+                loupeViewY = touchY
+            }
+            DragMode.NONE, DragMode.MOVE -> Unit
+        }
     }
 
     private fun applyAspectRatio(

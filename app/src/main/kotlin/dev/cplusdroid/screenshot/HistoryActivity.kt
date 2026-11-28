@@ -97,7 +97,8 @@ class HistoryActivity : AppCompatActivity() {
             context = this,
             filterPrefix = activePrefix,
             query = searchQuery,
-            limit = 120
+            limit = 120,
+            loadThumbnails = false
         ) { loaded ->
             if (isDestroyed || isFinishing) return@loadAllAsync
             items.clear()
@@ -150,6 +151,7 @@ class HistoryActivity : AppCompatActivity() {
                     for (uri in targets) {
                         try {
                             deleted += contentResolver.delete(uri, null, null)
+                            ThumbnailCache.evict(uri)
                         } catch (_: Throwable) {
                         }
                     }
@@ -179,7 +181,7 @@ class HistoryActivity : AppCompatActivity() {
         override fun onBindViewHolder(holder: HistoryVH, position: Int) {
             val item = items[position]
             val selected = selectedUris.contains(item.uri)
-            holder.thumb.setImageBitmap(item.thumbnail)
+            ThumbnailCache.loadInto(this@HistoryActivity, item.uri, holder.thumb)
             holder.name.text = item.displayName
             holder.badge.visibility = if (selected) View.VISIBLE else View.GONE
             val strokeColor = if (selected) {

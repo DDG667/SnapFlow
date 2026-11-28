@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">全能截图</string>
+    <string name="app_name">轻截</string>
     <string name="tile_label">截屏</string>
     <string name="tile_subtitle_main">单击全屏 · 长按更多</string>
     <string name="tile_region_label">局部截图</string>
@@ -85,7 +85,7 @@
     <string name="notification_channel">截图保存通知</string>
     <string name="notification_saved">截图已保存</string>
 
-    <string name="overlay_window_title">长截图控制条</string>
+    <string name="overlay_window_title">轻截控制条</string>
     <string name="overlay_title_auto">自动滚动 · %1$s 屏</string>
     <string name="overlay_title_manual">手动滚动 · %1$s 屏</string>
     <string name="overlay_title_bottom">已到底部 · %1$s 屏</string>
@@ -227,6 +227,12 @@
     <string name="test_card_5_body">主界面、悬浮控制条、区域框选器与编辑器均跟随系统壁纸 Monet 主题色、深浅色外观与系统语言自动适配。</string>
     <string name="test_card_6_title">测试卡片 06 · 测试区底部</string>
     <string name="test_card_6_body">测试区域底部标记。自动滚动运行至此会稳定识别到底部并暂停，等待点击「完成」保存。</string>
+
+    <string name="stitch_add_more">+ 添加</string>
+    <string name="stitch_max_reached">最多支持拼接 12 张图片</string>
+    <string name="stitch_reorder_hint">长按缩略图可拖动排序</string>
+    <string name="text_note_edit">编辑文字标注</string>
+    <string name="oom_scaled_notice">图片过大，已自动适配内存缩放</string>
 
     <string name="accessibility_service_summary">截取滚动长图、局部区域与全屏截图</string>
     <string name="accessibility_service_description">仅在你主动触发截图时截取屏幕并辅助滚动，仅监听滚动事件以便你触摸屏幕时立即接管，不会读取或上传任何屏幕内容。</string>

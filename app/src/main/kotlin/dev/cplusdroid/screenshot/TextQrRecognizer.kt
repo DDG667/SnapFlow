@@ -11,9 +11,11 @@ import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
+import com.google.zxing.LuminanceSource
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.NotFoundException
 import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
 import java.util.EnumMap
 import java.util.LinkedHashSet
@@ -23,7 +25,8 @@ import kotlin.math.roundToInt
 
 /**
  * Offline OCR (Chinese + Latin via ML Kit bundled model) and QR/barcode scanner
- * (ZXing) supporting tall scrolling screenshots via chunked slicing.
+ * (ZXing) supporting tall scrolling screenshots via overlapped slicing and
+ * dark-mode / low-contrast fallback binarizers.
  */
 object TextQrRecognizer {
 
@@ -37,6 +40,25 @@ object TextQrRecognizer {
         val qrContents: List<String>,
         val ocrText: String
     )
+
+    internal fun computeChunkRanges(
+        totalHeight: Int,
+        chunkHeight: Int,
+        overlap: Int
+    ): List<IntRange> {
+        if (totalHeight <= 0 || chunkHeight <= 0) return emptyList()
+        if (totalHeight <= chunkHeight) return listOf(0 until totalHeight)
+        val step = max(1, chunkHeight - overlap.coerceIn(0, chunkHeight - 1))
+        val ranges = ArrayList<IntRange>()
+        var y = 0
+        while (y < totalHeight) {
+            val endExclusive = min(totalHeight, y + chunkHeight)
+            ranges.add(y until endExclusive)
+            if (endExclusive >= totalHeight) break
+            y += step
+        }
+        return ranges
+    }
 
     fun analyzeAsync(bitmap: Bitmap, onResult: (RecognitionResult) -> Unit) {
         val mainHandler = Handler(Looper.getMainLooper())
@@ -82,11 +104,10 @@ object TextQrRecognizer {
         val reader = MultiFormatReader().apply { setHints(hints) }
 
         val sliceSrcH = max(400, (QR_CHUNK_HEIGHT / scale).roundToInt())
-        val step = max(200, sliceSrcH - CHUNK_OVERLAP)
-        var y = 0
-        while (y < bitmap.height) {
-            val h = min(sliceSrcH, bitmap.height - y)
-            val raw = Bitmap.createBitmap(bitmap, 0, y, bitmap.width, h)
+        val ranges = computeChunkRanges(bitmap.height, sliceSrcH, CHUNK_OVERLAP)
+        for (range in ranges) {
+            val h = range.last - range.first + 1
+            val raw = Bitmap.createBitmap(bitmap, 0, range.first, bitmap.width, h)
             val chunk = if (scale < 1f) {
                 val tw = max(1, (raw.width * scale).roundToInt())
                 val th = max(1, (raw.height * scale).roundToInt())
@@ -100,21 +121,34 @@ object TextQrRecognizer {
                 val pixels = IntArray(chunk.width * chunk.height)
                 chunk.getPixels(pixels, 0, chunk.width, 0, 0, chunk.width, chunk.height)
                 val source = RGBLuminanceSource(chunk.width, chunk.height, pixels)
-                val binary = BinaryBitmap(HybridBinarizer(source))
-                try {
-                    val res = reader.decodeWithState(binary)
-                    res.text?.trim()?.takeIf { it.isNotEmpty() }?.let { found.add(it) }
-                } catch (_: NotFoundException) {
-                } finally {
-                    reader.reset()
-                }
+                decodeWithFallbacks(reader, source)?.let { found.add(it) }
             } finally {
                 if (!chunk.isRecycled) chunk.recycle()
             }
-            if (y + h >= bitmap.height) break
-            y += step
         }
         return found.toList()
+    }
+
+    private fun decodeWithFallbacks(
+        reader: MultiFormatReader,
+        source: LuminanceSource
+    ): String? {
+        val attempts = listOf(
+            { BinaryBitmap(HybridBinarizer(source)) },
+            { BinaryBitmap(GlobalHistogramBinarizer(source)) },
+            { BinaryBitmap(HybridBinarizer(source.invert())) }
+        )
+        for (buildBinary in attempts) {
+            try {
+                val res = reader.decodeWithState(buildBinary())
+                val txt = res.text?.trim()
+                if (!txt.isNullOrEmpty()) return txt
+            } catch (_: NotFoundException) {
+            } finally {
+                reader.reset()
+            }
+        }
+        return null
     }
 
     private fun recognizeText(bitmap: Bitmap): String {
@@ -122,11 +156,10 @@ object TextQrRecognizer {
         val lines = ArrayList<String>()
         val seenTail = LinkedHashSet<String>()
         try {
-            var y = 0
-            val step = max(400, OCR_CHUNK_HEIGHT - CHUNK_OVERLAP)
-            while (y < bitmap.height) {
-                val h = min(OCR_CHUNK_HEIGHT, bitmap.height - y)
-                val chunk = Bitmap.createBitmap(bitmap, 0, y, bitmap.width, h)
+            val ranges = computeChunkRanges(bitmap.height, OCR_CHUNK_HEIGHT, CHUNK_OVERLAP)
+            for (range in ranges) {
+                val h = range.last - range.first + 1
+                val chunk = Bitmap.createBitmap(bitmap, 0, range.first, bitmap.width, h)
                 try {
                     val result = Tasks.await(client.process(InputImage.fromBitmap(chunk, 0)))
                     for (block in result.textBlocks) {
@@ -139,8 +172,6 @@ object TextQrRecognizer {
                 } finally {
                     if (!chunk.isRecycled) chunk.recycle()
                 }
-                if (y + h >= bitmap.height) break
-                y += step
             }
         } finally {
             client.close()

@@ -7,15 +7,14 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
-import android.util.Size
 
-/** Loads recent app-captured screenshots from MediaStore with lightweight thumbnails. */
+/** Loads recent app-captured screenshots from MediaStore with optional cached thumbnails. */
 object RecentCapturesStore {
 
     data class RecentItem(
         val uri: Uri,
         val displayName: String,
-        val thumbnail: Bitmap,
+        val thumbnail: Bitmap? = null,
         val dateAddedSec: Long = 0L
     )
 
@@ -26,7 +25,14 @@ object RecentCapturesStore {
         limit: Int = 8,
         onResult: (List<RecentItem>) -> Unit
     ) {
-        loadAllAsync(context = context, filterPrefix = null, query = null, limit = limit, onResult = onResult)
+        loadAllAsync(
+            context = context,
+            filterPrefix = null,
+            query = null,
+            limit = limit,
+            loadThumbnails = true,
+            onResult = onResult
+        )
     }
 
     fun loadAllAsync(
@@ -34,11 +40,18 @@ object RecentCapturesStore {
         filterPrefix: String? = null,
         query: String? = null,
         limit: Int = 120,
+        loadThumbnails: Boolean = false,
         onResult: (List<RecentItem>) -> Unit
     ) {
         val appContext = context.applicationContext
         ImageSaver.runOnSaveThread {
-            val items = queryMedia(appContext, filterPrefix, query?.trim().orEmpty(), limit)
+            val items = queryMedia(
+                appContext,
+                filterPrefix,
+                query?.trim().orEmpty(),
+                limit,
+                loadThumbnails
+            )
             mainHandler.post { onResult(items) }
         }
     }
@@ -47,7 +60,8 @@ object RecentCapturesStore {
         context: Context,
         filterPrefix: String?,
         query: String,
-        limit: Int
+        limit: Int,
+        loadThumbnails: Boolean
     ): List<RecentItem> {
         val list = ArrayList<RecentItem>()
         val projection = arrayOf(
@@ -92,11 +106,11 @@ object RecentCapturesStore {
                         MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                         id
                     )
-                    val thumb = try {
-                        context.contentResolver.loadThumbnail(uri, Size(260, 340), null)
-                    } catch (_: Throwable) {
+                    val thumb = if (loadThumbnails) {
+                        ThumbnailCache.loadSync(context, uri, 260, 340) ?: continue
+                    } else {
                         null
-                    } ?: continue
+                    }
                     list.add(RecentItem(uri, name, thumb, dateSec))
                 }
             }

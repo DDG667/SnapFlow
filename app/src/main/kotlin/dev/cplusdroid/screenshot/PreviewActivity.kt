@@ -36,20 +36,9 @@ import kotlin.math.roundToInt
  */
 class PreviewActivity : AppCompatActivity() {
 
-    private data class SplitPageState(
-        val bitmap: Bitmap,
-        var cropLeftFrac: Float = 0f,
-        var cropTopFrac: Float = 0f,
-        var cropRightFrac: Float = 1f,
-        var cropBottomFrac: Float = 1f,
-        var ops: MutableList<ImageEditor.EditOp> = ArrayList()
-    )
-
     private lateinit var binding: ActivityPreviewBinding
     private var sourceBitmap: Bitmap? = null
-    private val splitPagesList = ArrayList<SplitPageState>()
-    private var currentPageIndex = 0
-    private var splitLineModeActive = false
+    private val splitCtrl = PreviewSplitController()
     private var beautifyConfig = ImageEditor.BeautifyConfig()
     private var filePrefix = ImageSaver.PREFIX_LONG
     private var screenHeightPx = 1
@@ -85,6 +74,9 @@ class PreviewActivity : AppCompatActivity() {
         }
         binding.cropView.onTextPlacementRequested = { anchor ->
             promptTextNote(anchor)
+        }
+        binding.cropView.onEditTextRequested = { idx, existing ->
+            promptEditTextNote(idx, existing)
         }
         binding.cropView.onSplitLinesChanged = { pageCount ->
             binding.splitAdjustCount.text = getString(R.string.split_lines_count_fmt, pageCount)
@@ -127,13 +119,13 @@ class PreviewActivity : AppCompatActivity() {
             confirmSplitAdjustment()
         }
         binding.btnPrevPage.setOnClickListener {
-            if (!saving && currentPageIndex > 0) {
-                switchToSplitPage(currentPageIndex - 1)
+            if (!saving && splitCtrl.currentIndex > 0) {
+                switchToSplitPage(splitCtrl.currentIndex - 1)
             }
         }
         binding.btnNextPage.setOnClickListener {
-            if (!saving && currentPageIndex < splitPagesList.lastIndex) {
-                switchToSplitPage(currentPageIndex + 1)
+            if (!saving && splitCtrl.currentIndex < splitCtrl.count - 1) {
+                switchToSplitPage(splitCtrl.currentIndex + 1)
             }
         }
         binding.btnDeletePage.setOnClickListener {
@@ -291,7 +283,7 @@ class PreviewActivity : AppCompatActivity() {
             currentAnnotateMode = picked
             AppPrefs.setAnnotateMode(this, picked)
             updateAnnotateStyleVisibility()
-            if (binding.toolToggle.checkedButtonId == R.id.toolAnnotate && !splitLineModeActive) {
+            if (binding.toolToggle.checkedButtonId == R.id.toolAnnotate && !splitCtrl.splitLineModeActive) {
                 binding.cropView.setTool(picked.toEditorTool())
             }
         }
@@ -302,7 +294,7 @@ class PreviewActivity : AppCompatActivity() {
         binding.toolToggle.check(R.id.toolCrop)
         binding.toolToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (!isChecked) return@addOnButtonCheckedListener
-            if (splitLineModeActive) {
+            if (splitCtrl.splitLineModeActive) {
                 cancelSplitAdjustment(skipToolReset = true)
             }
             val tool = when (checkedId) {
@@ -442,13 +434,30 @@ class PreviewActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun promptEditTextNote(index: Int, existing: ImageEditor.EditOp.TextNote) {
+        val density = resources.displayMetrics.density
+        val input = EditText(this).apply {
+            hint = getString(R.string.text_note_hint)
+            setText(existing.text)
+            setSelection(existing.text.length)
+            setPadding((16 * density).toInt(), (12 * density).toInt(), (16 * density).toInt(), (12 * density).toInt())
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.text_note_edit)
+            .setView(input)
+            .setNeutralButton(R.string.action_delete) { _, _ ->
+                binding.cropView.updateTextNote(index, "")
+            }
+            .setNegativeButton(R.string.region_cancel, null)
+            .setPositiveButton(R.string.color_picker_apply) { _, _ ->
+                binding.cropView.updateTextNote(index, input.text.toString())
+            }
+            .show()
+    }
+
     private fun runRecognition() {
         if (saving) return
-        val src = if (splitPagesList.isNotEmpty()) {
-            splitPagesList[currentPageIndex].bitmap
-        } else {
-            sourceBitmap ?: return
-        }
+        val src = splitCtrl.current()?.bitmap ?: sourceBitmap ?: return
         saving = true
         setActionsEnabled(false)
         binding.savingProgress.visibility = View.VISIBLE
@@ -547,14 +556,14 @@ class PreviewActivity : AppCompatActivity() {
     }
 
     private fun startSplitAdjustment() {
-        if (saving || splitPagesList.isNotEmpty()) return
+        if (saving || splitCtrl.isActive) return
         val cropRect = binding.cropView.cropRectPx()
         val cuts = CaptureGeometryMath.defaultCutFractions(cropRect.height(), screenHeightPx)
         if (cuts.isEmpty()) {
             commitImage(shareAfterSave = false, splitPages = true)
             return
         }
-        splitLineModeActive = true
+        splitCtrl.splitLineModeActive = true
         binding.stylePanel.visibility = View.GONE
         binding.mosaicPanel.visibility = View.GONE
         binding.beautifyPanel.visibility = View.GONE
@@ -563,8 +572,8 @@ class PreviewActivity : AppCompatActivity() {
     }
 
     private fun cancelSplitAdjustment(skipToolReset: Boolean = false) {
-        if (!splitLineModeActive) return
-        splitLineModeActive = false
+        if (!splitCtrl.splitLineModeActive) return
+        splitCtrl.splitLineModeActive = false
         binding.splitAdjustBar.visibility = View.GONE
         if (!skipToolReset) {
             binding.cropView.exitSplitLineMode()
@@ -575,7 +584,7 @@ class PreviewActivity : AppCompatActivity() {
     }
 
     private fun confirmSplitAdjustment() {
-        if (!splitLineModeActive) return
+        if (!splitCtrl.splitLineModeActive) return
         val cuts = binding.cropView.getSplitCutFractions()
         cancelSplitAdjustment(skipToolReset = false)
         if (binding.cropView.hasEdits() || binding.cropView.isCropped()) {
@@ -586,7 +595,7 @@ class PreviewActivity : AppCompatActivity() {
     }
 
     private fun enterSplitEditMode(cuts: List<Float>) {
-        if (saving || splitPagesList.isNotEmpty()) return
+        if (saving || splitCtrl.isActive) return
         val src = sourceBitmap ?: return
         saving = true
         setActionsEnabled(false)
@@ -594,10 +603,10 @@ class PreviewActivity : AppCompatActivity() {
 
         ImageSaver.runOnSaveThread {
             val slices = CaptureGeometryMath.computeCustomPageSlices(src.height, cuts)
-            val created = if (slices.size > 1) {
+            val createdBitmaps = if (slices.size > 1) {
                 slices.map { range ->
                     val h = (range.last - range.first + 1).coerceAtLeast(1)
-                    SplitPageState(Bitmap.createBitmap(src, 0, range.first, src.width, h))
+                    Bitmap.createBitmap(src, 0, range.first, src.width, h)
                 }
             } else {
                 emptyList()
@@ -605,26 +614,24 @@ class PreviewActivity : AppCompatActivity() {
             runOnUiThread {
                 saving = false
                 binding.savingProgress.visibility = View.GONE
-                if (created.isEmpty()) {
+                if (createdBitmaps.isEmpty()) {
                     setActionsEnabled(true)
                     commitImage(shareAfterSave = false, splitPages = true)
                     return@runOnUiThread
                 }
-                splitPagesList.clear()
-                splitPagesList.addAll(created)
-                currentPageIndex = 0
+                splitCtrl.enterPages(createdBitmaps)
                 sourceBitmap = null
                 binding.cropView.releaseTiles()
                 if (!src.isRecycled) src.recycle()
 
                 binding.splitPagerBar.visibility = View.VISIBLE
                 binding.btnSplit.visibility = View.GONE
-                binding.btnSave.text = getString(R.string.preview_save_all_fmt, splitPagesList.size)
+                binding.btnSave.text = getString(R.string.preview_save_all_fmt, splitCtrl.count)
                 loadCurrentSplitPage()
                 setActionsEnabled(true)
                 Toast.makeText(
                     this,
-                    getString(R.string.split_edit_entered, splitPagesList.size),
+                    getString(R.string.split_edit_entered, splitCtrl.count),
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -632,19 +639,16 @@ class PreviewActivity : AppCompatActivity() {
     }
 
     private fun deleteCurrentSplitPage() {
-        if (splitPagesList.size <= 1) return
-        val removed = splitPagesList.removeAt(currentPageIndex)
-        if (!removed.bitmap.isRecycled) removed.bitmap.recycle()
-        currentPageIndex = currentPageIndex.coerceIn(0, splitPagesList.lastIndex)
-        binding.btnSave.text = getString(R.string.preview_save_all_fmt, splitPagesList.size)
+        if (!splitCtrl.deleteCurrentPage()) return
+        binding.btnSave.text = getString(R.string.preview_save_all_fmt, splitCtrl.count)
         loadCurrentSplitPage()
     }
 
     private fun saveSingleCurrentPage() {
-        if (saving || splitPagesList.isEmpty()) return
+        val state = splitCtrl.current() ?: return
+        if (saving) return
         saveCurrentPageState()
-        val state = splitPagesList[currentPageIndex]
-        val pageNo = currentPageIndex + 1
+        val pageNo = splitCtrl.currentIndex + 1
         saving = true
         setActionsEnabled(false)
         binding.savingProgress.visibility = View.VISIBLE
@@ -683,25 +687,22 @@ class PreviewActivity : AppCompatActivity() {
     }
 
     private fun saveCurrentPageState() {
-        if (splitPagesList.isEmpty()) return
-        val state = splitPagesList[currentPageIndex]
-        val fracs = binding.cropView.getCropFractions()
-        state.cropLeftFrac = fracs[0]
-        state.cropTopFrac = fracs[1]
-        state.cropRightFrac = fracs[2]
-        state.cropBottomFrac = fracs[3]
-        state.ops = binding.cropView.getEditOps().toMutableList()
+        splitCtrl.saveCurrentState(
+            binding.cropView.getCropFractions(),
+            binding.cropView.getEditOps()
+        )
     }
 
     private fun switchToSplitPage(newIndex: Int) {
-        if (splitPagesList.isEmpty() || newIndex == currentPageIndex) return
+        if (!splitCtrl.isActive || newIndex == splitCtrl.currentIndex) return
         saveCurrentPageState()
-        currentPageIndex = newIndex.coerceIn(0, splitPagesList.lastIndex)
-        loadCurrentSplitPage()
+        if (splitCtrl.switchTo(newIndex)) {
+            loadCurrentSplitPage()
+        }
     }
 
     private fun loadCurrentSplitPage() {
-        val state = splitPagesList[currentPageIndex]
+        val state = splitCtrl.current() ?: return
         binding.cropView.setBitmap(
             bitmap = state.bitmap,
             cropLeft = state.cropLeftFrac,
@@ -712,32 +713,22 @@ class PreviewActivity : AppCompatActivity() {
         )
         binding.previewScroll.scrollTo(0, 0)
         binding.splitPageIndicator.text =
-            getString(R.string.split_page_fmt, currentPageIndex + 1, splitPagesList.size)
+            getString(R.string.split_page_fmt, splitCtrl.currentIndex + 1, splitCtrl.count)
         updateSplitNavButtons(enabled = !saving)
     }
 
     private fun updateSplitNavButtons(enabled: Boolean) {
-        binding.btnPrevPage.isEnabled = enabled && currentPageIndex > 0
-        binding.btnNextPage.isEnabled = enabled && currentPageIndex < splitPagesList.lastIndex
-        binding.btnDeletePage.isEnabled = enabled && splitPagesList.size > 1
-        binding.btnSaveCurrentPage.isEnabled = enabled && splitPagesList.isNotEmpty()
-    }
-
-    private fun computePageCropRect(state: SplitPageState): Rect {
-        val w = state.bitmap.width
-        val h = state.bitmap.height
-        val l = (state.cropLeftFrac * w).roundToInt().coerceIn(0, maxOf(0, w - 1))
-        val t = (state.cropTopFrac * h).roundToInt().coerceIn(0, maxOf(0, h - 1))
-        val r = (state.cropRightFrac * w).roundToInt().coerceIn(l + 1, w)
-        val b = (state.cropBottomFrac * h).roundToInt().coerceIn(t + 1, h)
-        return Rect(l, t, r, b)
+        binding.btnPrevPage.isEnabled = enabled && splitCtrl.currentIndex > 0
+        binding.btnNextPage.isEnabled = enabled && splitCtrl.currentIndex < splitCtrl.count - 1
+        binding.btnDeletePage.isEnabled = enabled && splitCtrl.count > 1
+        binding.btnSaveCurrentPage.isEnabled = enabled && splitCtrl.isActive
     }
 
     private fun updateMetrics(cropRect: Rect) {
         val screens = String.format(Locale.US, "%.1f", cropRect.height().toFloat() / screenHeightPx)
         binding.previewMetrics.text =
             getString(R.string.preview_metrics_fmt, cropRect.width(), cropRect.height(), screens)
-        binding.btnSplit.visibility = if (splitPagesList.isEmpty() && cropRect.height() > (screenHeightPx * 1.6f)) {
+        binding.btnSplit.visibility = if (!splitCtrl.isActive && cropRect.height() > (screenHeightPx * 1.6f)) {
             View.VISIBLE
         } else {
             View.GONE
@@ -753,11 +744,7 @@ class PreviewActivity : AppCompatActivity() {
 
     private fun copyImageToClipboard() {
         if (saving) return
-        val src = if (splitPagesList.isNotEmpty()) {
-            splitPagesList[currentPageIndex].bitmap
-        } else {
-            sourceBitmap ?: return
-        }
+        val src = splitCtrl.current()?.bitmap ?: sourceBitmap ?: return
         saving = true
         setActionsEnabled(false)
         binding.savingProgress.visibility = View.VISIBLE
@@ -793,7 +780,7 @@ class PreviewActivity : AppCompatActivity() {
         customCuts: List<Float>? = null
     ) {
         if (saving) return
-        if (splitPagesList.isNotEmpty()) {
+        if (splitCtrl.isActive) {
             commitSplitPages(shareAfterSave)
             return
         }
@@ -890,8 +877,8 @@ class PreviewActivity : AppCompatActivity() {
 
     private fun commitSplitPages(shareAfterSave: Boolean) {
         saveCurrentPageState()
-        val snapshots = splitPagesList.map { state ->
-            Triple(state.bitmap, computePageCropRect(state), state.ops.toList())
+        val snapshots = splitCtrl.pages.map { state ->
+            Triple(state.bitmap, splitCtrl.computeCropRect(state), state.ops.toList())
         }
         saving = true
         setActionsEnabled(false)
@@ -989,15 +976,12 @@ class PreviewActivity : AppCompatActivity() {
     }
 
     private fun recycleSplitPages() {
-        for (page in splitPagesList) {
-            if (!page.bitmap.isRecycled) page.bitmap.recycle()
-        }
-        splitPagesList.clear()
+        splitCtrl.recycleAll()
     }
 
     override fun onDestroy() {
         binding.cropView.releaseTiles()
-        recycleSplitPages()
+        splitCtrl.recycleAll()
         val src = sourceBitmap
         sourceBitmap = null
         if (src != null && !src.isRecycled) {

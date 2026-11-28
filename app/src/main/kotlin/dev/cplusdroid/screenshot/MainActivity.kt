@@ -402,7 +402,7 @@ class MainActivity : AppCompatActivity() {
                         LinearLayout.LayoutParams.MATCH_PARENT
                     )
                     scaleType = ImageView.ScaleType.CENTER_CROP
-                    setImageBitmap(item.thumbnail)
+                    item.thumbnail?.let { setImageBitmap(it) }
                     contentDescription = item.displayName
                 }
                 card.addView(img)

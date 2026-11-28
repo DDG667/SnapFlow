@@ -95,6 +95,10 @@ class LongCropView @JvmOverloads constructor(
     private var beautifyConfig = ImageEditor.BeautifyConfig()
     private val splitCutFractions = ArrayList<Float>()
     private var activeSplitIndex = -1
+    private var movingOpIndex = -1
+    private var movingOpDragged = false
+    private var movingOpOrigX = 0f
+    private var movingOpOrigY = 0f
     private var draftRect: RectF? = null
     private var draftStroke: ArrayList<PointF>? = null
     private var draftStart: PointF? = null
@@ -103,6 +107,7 @@ class LongCropView @JvmOverloads constructor(
     var onCropChanged: ((Rect) -> Unit)? = null
     var onEditsChanged: (() -> Unit)? = null
     var onTextPlacementRequested: ((PointF) -> Unit)? = null
+    var onEditTextRequested: ((Int, ImageEditor.EditOp.TextNote) -> Unit)? = null
     var onSplitLinesChanged: ((Int) -> Unit)? = null
 
     private val colorPrimary = MaterialColors.getColor(
@@ -407,6 +412,20 @@ class LongCropView @JvmOverloads constructor(
         commitEditOp(ImageEditor.EditOp.TextNote(anchor, clean, activeColor, activeStrokeWidthFrac))
     }
 
+    fun updateTextNote(index: Int, newText: String) {
+        if (index !in editOps.indices) return
+        val op = editOps[index] as? ImageEditor.EditOp.TextNote ?: return
+        val clean = newText.trim()
+        redoOps.clear()
+        if (clean.isEmpty()) {
+            editOps.removeAt(index)
+        } else {
+            editOps[index] = op.copy(text = clean)
+        }
+        invalidate()
+        onEditsChanged?.invoke()
+    }
+
     private fun commitEditOp(op: ImageEditor.EditOp) {
         redoOps.clear()
         editOps.add(op)
@@ -624,12 +643,19 @@ class LongCropView @JvmOverloads constructor(
 
             // Outer crop frame & bold corners
             canvas.drawRect(leftX, topY, rightX, bottomY, linePaint)
-            drawCornerBrackets(canvas, leftX, topY, rightX, bottomY)
+            CropOverlayRenderer.drawCornerBrackets(canvas, leftX, topY, rightX, bottomY, density, cornerPaint)
 
             // Top & Bottom pill handles centered horizontally within crop box
             val midX = (leftX + rightX) / 2f
-            drawHorizontalPill(canvas, midX, topY, isTop = true, label = cropHandleTop)
-            drawHorizontalPill(canvas, midX, bottomY, isTop = false, label = cropHandleBottom)
+            val cropSpanPx = (cropRightFrac - cropLeftFrac) * w
+            CropOverlayRenderer.drawHorizontalPill(
+                canvas, midX, topY, true, cropHandleTop, h, cropSpanPx,
+                density, zoomScale, pillRect, pillFillPaint, pillTextPaint
+            )
+            CropOverlayRenderer.drawHorizontalPill(
+                canvas, midX, bottomY, false, cropHandleBottom, h, cropSpanPx,
+                density, zoomScale, pillRect, pillFillPaint, pillTextPaint
+            )
 
             // Viewport-following Left & Right side crop capsule handles
             val boxH = bottomY - topY
@@ -639,8 +665,8 @@ class LongCropView @JvmOverloads constructor(
             } else {
                 (topY + bottomY) / 2f
             }
-            drawSideHandle(canvas, leftX, sideY, isLeft = true, w = w)
-            drawSideHandle(canvas, rightX, sideY, isLeft = false, w = w)
+            CropOverlayRenderer.drawSideHandle(canvas, leftX, sideY, w, h, density, zoomScale, pillRect, pillFillPaint, sideGripPaint)
+            CropOverlayRenderer.drawSideHandle(canvas, rightX, sideY, w, h, density, zoomScale, pillRect, pillFillPaint, sideGripPaint)
             updateGestureExclusion(leftX, rightX, sideY)
         }
 
@@ -648,20 +674,20 @@ class LongCropView @JvmOverloads constructor(
     }
 
     private fun drawSplitCutLines(canvas: Canvas, w: Float, h: Float) {
-        val inv = 1f / zoomScale
-        for ((index, cutFrac) in splitCutFractions.withIndex()) {
-            val y = cutFrac * h
-            annoPaint.color = colorPrimary
-            annoPaint.strokeWidth = 3f * density * inv
-            canvas.drawLine(0f, y, w, y, annoPaint)
-            drawHorizontalPill(
-                canvas = canvas,
-                cx = w * 0.5f,
-                lineY = y - 13f * density * inv,
-                isTop = true,
-                label = "✂ ${index + 1} / ${index + 2}"
-            )
-        }
+        CropOverlayRenderer.drawSplitCutLines(
+            canvas = canvas,
+            viewW = w,
+            viewH = h,
+            splitCutFractions = splitCutFractions,
+            cropSpanPx = (cropRightFrac - cropLeftFrac) * w,
+            density = density,
+            zoomScale = zoomScale,
+            lineColor = colorPrimary,
+            annoPaint = annoPaint,
+            pillRect = pillRect,
+            pillFillPaint = pillFillPaint,
+            pillTextPaint = pillTextPaint
+        )
     }
 
     private fun updateGestureExclusion(leftX: Float, rightX: Float, sideY: Float) {
@@ -821,79 +847,6 @@ class LongCropView @JvmOverloads constructor(
         mosaicStrokePaint.shader = null
     }
 
-    private fun drawCornerBrackets(
-        canvas: Canvas,
-        leftX: Float,
-        topY: Float,
-        rightX: Float,
-        bottomY: Float
-    ) {
-        val arm = min(20f * density, min(rightX - leftX, bottomY - topY) * 0.32f)
-        canvas.drawLine(leftX, topY, leftX + arm, topY, cornerPaint)
-        canvas.drawLine(leftX, topY, leftX, topY + arm, cornerPaint)
-
-        canvas.drawLine(rightX, topY, rightX - arm, topY, cornerPaint)
-        canvas.drawLine(rightX, topY, rightX, topY + arm, cornerPaint)
-
-        canvas.drawLine(leftX, bottomY, leftX + arm, bottomY, cornerPaint)
-        canvas.drawLine(leftX, bottomY, leftX, bottomY - arm, cornerPaint)
-
-        canvas.drawLine(rightX, bottomY, rightX - arm, bottomY, cornerPaint)
-        canvas.drawLine(rightX, bottomY, rightX, bottomY - arm, cornerPaint)
-    }
-
-    private fun drawHorizontalPill(
-        canvas: Canvas,
-        cx: Float,
-        lineY: Float,
-        isTop: Boolean,
-        label: String
-    ) {
-        val invScale = 1f / zoomScale
-        val pillW = min((cropRightFrac - cropLeftFrac) * width - 16f * density, 108f * density * invScale)
-            .coerceAtLeast(64f * density * invScale)
-        val pillH = 26f * density * invScale
-        val gap = 6f * density * invScale
-        val top = if (isTop) {
-            (lineY + gap).coerceAtMost(height - pillH)
-        } else {
-            (lineY - gap - pillH).coerceAtLeast(0f)
-        }
-        pillRect.set(cx - pillW / 2f, top, cx + pillW / 2f, top + pillH)
-        val r = pillH / 2f
-        canvas.drawRoundRect(pillRect, r, r, pillFillPaint)
-
-        val prevTextSize = pillTextPaint.textSize
-        pillTextPaint.textSize = prevTextSize * invScale
-        val fm = pillTextPaint.fontMetrics
-        val textY = pillRect.centerY() - (fm.ascent + fm.descent) / 2f
-        canvas.drawText(label, cx, textY, pillTextPaint)
-        pillTextPaint.textSize = prevTextSize
-    }
-
-    private fun drawSideHandle(
-        canvas: Canvas,
-        edgeX: Float,
-        cy: Float,
-        isLeft: Boolean,
-        w: Float
-    ) {
-        val invScale = 1f / zoomScale
-        val capW = 16f * density * invScale
-        val capH = 44f * density * invScale
-        val left = if (isLeft) {
-            (edgeX - capW / 2f).coerceIn(0f, w - capW)
-        } else {
-            (edgeX - capW / 2f).coerceIn(0f, w - capW)
-        }
-        val top = (cy - capH / 2f).coerceIn(0f, max(0f, height - capH))
-        pillRect.set(left, top, left + capW, top + capH)
-        canvas.drawRoundRect(pillRect, capW / 2f, capW / 2f, pillFillPaint)
-        val lineX = pillRect.centerX()
-        val insetY = capH * 0.28f
-        canvas.drawLine(lineX, pillRect.top + insetY, lineX, pillRect.bottom - insetY, sideGripPaint)
-    }
-
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val w = width.toFloat()
@@ -906,6 +859,7 @@ class LongCropView @JvmOverloads constructor(
         if (event.pointerCount >= 2 || scaleDetector.isInProgress) {
             activeHandle = DragHandle.NONE
             activeSplitIndex = -1
+            movingOpIndex = -1
             draftRect = null
             draftStroke = null
             draftStart = null
@@ -1021,15 +975,7 @@ class LongCropView @JvmOverloads constructor(
         val hitTol = (38f * density) / zoomScale
         when (action) {
             MotionEvent.ACTION_DOWN -> {
-                var bestIdx = -1
-                var bestDist = hitTol
-                for ((idx, cut) in splitCutFractions.withIndex()) {
-                    val d = abs(cy - cut * h)
-                    if (d <= bestDist) {
-                        bestDist = d
-                        bestIdx = idx
-                    }
-                }
+                val bestIdx = EditorGestureMath.hitTestSplitLine(splitCutFractions, cy, h, hitTol)
                 if (bestIdx >= 0) {
                     activeSplitIndex = bestIdx
                     performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -1074,6 +1020,29 @@ class LongCropView @JvmOverloads constructor(
                 dragStartContentX = nx
                 dragStartContentY = ny
                 when {
+                    currentTool == ImageEditor.EditorTool.TEXT ||
+                        currentTool == ImageEditor.EditorTool.STEP -> {
+                        val hitRadius = (28f * density) / zoomScale
+                        val targets = editOps.mapIndexedNotNull { idx, op ->
+                            when (op) {
+                                is ImageEditor.EditOp.TextNote ->
+                                    EditorGestureMath.MovableTarget(idx, op.anchor.x, op.anchor.y, true, op.text.length)
+                                is ImageEditor.EditOp.StepBadge ->
+                                    EditorGestureMath.MovableTarget(idx, op.center.x, op.center.y, false, 0)
+                                else -> null
+                            }
+                        }
+                        val hitIdx = EditorGestureMath.hitTestMovableTarget(
+                            targets, nx, ny, width.toFloat(), height.toFloat(), hitRadius
+                        )
+                        movingOpIndex = hitIdx
+                        movingOpDragged = false
+                        movingOpOrigX = nx
+                        movingOpOrigY = ny
+                        if (hitIdx >= 0) {
+                            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        }
+                    }
                     usingMosaicBrush || currentTool == ImageEditor.EditorTool.PEN -> {
                         draftStroke = arrayListOf(PointF(nx, ny))
                     }
@@ -1094,6 +1063,23 @@ class LongCropView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_MOVE -> {
                 when {
+                    movingOpIndex in editOps.indices &&
+                        (currentTool == ImageEditor.EditorTool.TEXT ||
+                            currentTool == ImageEditor.EditorTool.STEP) -> {
+                        val dxPx = (nx - movingOpOrigX) * width.toFloat() * zoomScale
+                        val dyPx = (ny - movingOpOrigY) * height.toFloat() * zoomScale
+                        if (movingOpDragged || kotlin.math.hypot(dxPx, dyPx) >= touchSlop * 0.5f) {
+                            movingOpDragged = true
+                            val clampedPt = PointF(nx.coerceIn(0.02f, 0.98f), ny.coerceIn(0.02f, 0.98f))
+                            when (val op = editOps[movingOpIndex]) {
+                                is ImageEditor.EditOp.TextNote ->
+                                    editOps[movingOpIndex] = op.copy(anchor = clampedPt)
+                                is ImageEditor.EditOp.StepBadge ->
+                                    editOps[movingOpIndex] = op.copy(center = clampedPt)
+                                else -> Unit
+                            }
+                        }
+                    }
                     usingMosaicBrush || currentTool == ImageEditor.EditorTool.PEN -> {
                         val pts = draftStroke
                         if (pts != null) {
@@ -1202,14 +1188,43 @@ class LongCropView @JvmOverloads constructor(
                         }
                     }
                     ImageEditor.EditorTool.STEP -> {
-                        val nextNum = (editOps.filterIsInstance<ImageEditor.EditOp.StepBadge>()
-                            .maxOfOrNull { it.number } ?: 0) + 1
-                        commitEditOp(
-                            ImageEditor.EditOp.StepBadge(PointF(nx, ny), nextNum, activeColor, activeStrokeWidthFrac)
-                        )
+                        val hitIdx = movingOpIndex
+                        val moved = movingOpDragged
+                        movingOpIndex = -1
+                        movingOpDragged = false
+                        if (hitIdx in editOps.indices) {
+                            if (moved) {
+                                redoOps.clear()
+                                onEditsChanged?.invoke()
+                            }
+                        } else {
+                            val nextNum = (editOps.filterIsInstance<ImageEditor.EditOp.StepBadge>()
+                                .maxOfOrNull { it.number } ?: 0) + 1
+                            commitEditOp(
+                                ImageEditor.EditOp.StepBadge(PointF(nx, ny), nextNum, activeColor, activeStrokeWidthFrac)
+                            )
+                        }
                     }
                     ImageEditor.EditorTool.TEXT -> {
-                        onTextPlacementRequested?.invoke(PointF(nx, ny))
+                        val hitIdx = movingOpIndex
+                        val moved = movingOpDragged
+                        movingOpIndex = -1
+                        movingOpDragged = false
+                        if (hitIdx in editOps.indices) {
+                            if (moved) {
+                                redoOps.clear()
+                                onEditsChanged?.invoke()
+                            } else {
+                                val note = editOps[hitIdx] as? ImageEditor.EditOp.TextNote
+                                if (note != null) {
+                                    onEditTextRequested?.invoke(hitIdx, note)
+                                } else {
+                                    onTextPlacementRequested?.invoke(PointF(nx, ny))
+                                }
+                            }
+                        } else {
+                            onTextPlacementRequested?.invoke(PointF(nx, ny))
+                        }
                     }
                     else -> Unit
                 }
@@ -1259,10 +1274,8 @@ class LongCropView @JvmOverloads constructor(
     }
 
     private fun clampPan() {
-        val w = width.toFloat()
-        val h = height.toFloat()
-        panX = panX.coerceIn(min(0f, w * (1f - zoomScale)), 0f)
-        panY = panY.coerceIn(min(0f, h * (1f - zoomScale)), 0f)
+        panX = EditorGestureMath.clampPan(panX, width.toFloat(), zoomScale)
+        panY = EditorGestureMath.clampPan(panY, height.toFloat(), zoomScale)
     }
 
     private fun notifyCropChanged() {

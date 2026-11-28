@@ -228,6 +228,57 @@ object ImageEditor {
         val outW = safeCrop.width().coerceAtLeast(1)
         val outH = safeCrop.height().coerceAtLeast(1)
 
+        val safeScale = MemoryBudget.computeSafeScale(outW, outH, MemoryBudget.currentFreeHeapBytes())
+        if (safeScale < 0.999f) {
+            return renderScaledFallback(src, safeCrop, ops, beautify, safeScale)
+        }
+
+        return try {
+            renderCropAndOps(src, safeCrop, ops, beautify)
+        } catch (_: OutOfMemoryError) {
+            System.gc()
+            renderScaledFallback(src, safeCrop, ops, beautify, 0.6f)
+        }
+    }
+
+    private fun renderScaledFallback(
+        src: Bitmap,
+        safeCrop: Rect,
+        ops: List<EditOp>,
+        beautify: BeautifyConfig,
+        scale: Float
+    ): Bitmap {
+        val sw = max(1, (src.width * scale).toInt())
+        val sh = max(1, (src.height * scale).toInt())
+        val scaledSrc = try {
+            Bitmap.createScaledBitmap(src, sw, sh, true)
+        } catch (_: OutOfMemoryError) {
+            return src
+        }
+        val scaledCrop = Rect(
+            (safeCrop.left * scale).toInt().coerceIn(0, max(0, sw - 1)),
+            (safeCrop.top * scale).toInt().coerceIn(0, max(0, sh - 1)),
+            (safeCrop.right * scale).toInt().coerceIn(1, sw),
+            (safeCrop.bottom * scale).toInt().coerceIn(1, sh)
+        )
+        return try {
+            renderCropAndOps(scaledSrc, scaledCrop, ops, beautify)
+        } catch (_: OutOfMemoryError) {
+            scaledSrc
+        } finally {
+            if (scaledSrc !== src && !scaledSrc.isRecycled) scaledSrc.recycle()
+        }
+    }
+
+    private fun renderCropAndOps(
+        src: Bitmap,
+        safeCrop: Rect,
+        ops: List<EditOp>,
+        beautify: BeautifyConfig
+    ): Bitmap {
+        val outW = safeCrop.width().coerceAtLeast(1)
+        val outH = safeCrop.height().coerceAtLeast(1)
+
         val work = if (safeCrop.left == 0 && safeCrop.top == 0 &&
             outW == src.width && outH == src.height
         ) {
@@ -621,7 +672,12 @@ object ImageEditor {
         val padY = ((outH - src.height) * 0.5f)
         if (padX <= 0f || padY <= 0f) return src
 
-        val out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+        val out = try {
+            Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+        } catch (_: OutOfMemoryError) {
+            System.gc()
+            return src
+        }
         val canvas = Canvas(out)
         val (startCol, endCol) = frameGradientColors(config)
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

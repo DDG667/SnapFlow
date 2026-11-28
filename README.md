@@ -1,4 +1,4 @@
-# Android Scroll Capture (`全能截图`)
+# SnapFlow (`轻截`)
 
 A full-featured **Material 3 + Monet** screenshot suite for Android 11+ (API 30+) built around `AccessibilityService.takeScreenshot()` — delivering continuous pipelined scrolling capture, region capture, delayed capture, multi-photo collage stitching, 4-edge cropping, rich annotations, offline OCR & QR recognition, beautified gradient frames, and history management without `MediaProjection` consent dialogs.
 
@@ -33,8 +33,12 @@ Requires JDK 17–21 and Android SDK (`compileSdk 36`, `minSdk 30`):
 
 ```bash
 ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+# Optional per-ABI split release APKs (arm64-v8a + armeabi-v7a + universal):
+./gradlew :app:assembleRelease -PsplitApks=true
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
+
+For signed release builds, provide `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) in the project root or set `KEYSTORE_FILE` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`.
 
 ## Architecture
 

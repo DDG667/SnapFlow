@@ -1,4 +1,4 @@
-# 全能截图 (`dev.cplusdroid.screenshot`) 交接文档
+# 轻截 SnapFlow (`dev.cplusdroid.screenshot`) 交接文档
 
 日期：2026-11-28  
 项目：`dev.cplusdroid.screenshot`  

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_scroll"
+        android:enabled="true"
+        android:icon="@drawable/ic_longshot"
+        android:shortcutShortLabel="@string/shortcut_scroll_short"
+        android:shortcutLongLabel="@string/shortcut_scroll_long">
+        <intent
+            android:action="dev.cplusdroid.screenshot.ACTION_SCROLL"
+            android:targetPackage="dev.cplusdroid.screenshot"
+            android:targetClass="dev.cplusdroid.screenshot.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_region"
+        android:enabled="true"
+        android:icon="@drawable/ic_region_shot"
+        android:shortcutShortLabel="@string/shortcut_region_short"
+        android:shortcutLongLabel="@string/shortcut_region_long">
+        <intent
+            android:action="dev.cplusdroid.screenshot.ACTION_REGION"
+            android:targetPackage="dev.cplusdroid.screenshot"
+            android:targetClass="dev.cplusdroid.screenshot.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_full"
+        android:enabled="true"
+        android:icon="@drawable/ic_full_shot"
+        android:shortcutShortLabel="@string/shortcut_full_short"
+        android:shortcutLongLabel="@string/shortcut_full_long">
+        <intent
+            android:action="dev.cplusdroid.screenshot.ACTION_FULL"
+            android:targetPackage="dev.cplusdroid.screenshot"
+            android:targetClass="dev.cplusdroid.screenshot.MainActivity" />
+    </shortcut>
+</shortcuts>

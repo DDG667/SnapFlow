@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">全能截图</string>
+    <string name="tile_label">截屏</string>
+    <string name="tile_subtitle_main">单击全屏 · 长按更多</string>
+    <string name="tile_region_label">局部截图</string>
+    <string name="tile_subtitle_region">自由框选截屏</string>
+
+    <string name="shortcut_scroll_short">长截图</string>
+    <string name="shortcut_scroll_long">启动滚动长截图</string>
+    <string name="shortcut_region_short">局部截图</string>
+    <string name="shortcut_region_long">框选区域快速截图</string>
+    <string name="shortcut_full_short">全屏截图</string>
+    <string name="shortcut_full_long">立即截取当前全屏</string>
+
+    <string name="status_icon_desc">服务状态</string>
+    <string name="status_on">无障碍服务已开启</string>
+    <string name="status_on_desc">可随时在任意应用内启动长截图、局部截图与全屏截图</string>
+    <string name="status_off">未开启无障碍服务</string>
+    <string name="status_off_desc">需要开启无障碍权限以截取屏幕并辅助滚动</string>
+    <string name="action_enable">前往设置</string>
+    <string name="action_add_tile">添加截屏磁贴</string>
+    <string name="action_add_region_tile">添加局部截图磁贴</string>
+    <string name="tile_added">磁贴已添加到快捷设置</string>
+    <string name="tile_already_added">磁贴已在快捷设置中</string>
+    <string name="service_connecting">无障碍服务正在连接，请稍后再试</string>
+
+    <string name="quick_capture_title">快速截图</string>
+    <string name="action_start">开始滚动长截图</string>
+    <string name="action_start_scroll">在本测试页开始长截图</string>
+    <string name="action_region_capture">局部截图</string>
+    <string name="action_full_capture">全屏截图</string>
+    <string name="action_support">局部/全屏截图会先自动收起本页再截取目标界面，或直接下拉控制中心使用磁贴</string>
+    <string name="recent_captures_title">最近截图（点击继续编辑）</string>
+
+    <string name="mode_subtitle">长截图设置</string>
+    <string name="mode_manual">手动</string>
+    <string name="mode_auto">自动</string>
+    <string name="mode_manual_desc">由你自行滑动页面，后台实时采样并自动拼接。</string>
+    <string name="mode_auto_desc">连续丝滑向下滚动并实时拼接，触摸屏幕随时接管。</string>
+    <string name="speed_subtitle">自动滚动速度</string>
+    <string name="speed_slow">慢速</string>
+    <string name="speed_balanced">均衡</string>
+    <string name="speed_fast">快速</string>
+    <string name="trim_bars_label">自动裁掉状态栏与小白条</string>
+    <string name="trim_bars_desc">自动去除顶部时间电量栏及底部手势导航条</string>
+
+    <string name="triggers_title">触发与流程</string>
+    <string name="preview_option_label">完成后预览编辑</string>
+    <string name="preview_option_desc">支持四边裁切、隐私打码、标注、复制与超长分页导出</string>
+    <string name="assist_option_label">系统截屏快捷气泡</string>
+    <string name="assist_option_desc">使用系统按键截屏后自动弹出「长截图 / 局部 / 编辑」小气泡</string>
+    <string name="assist_permission_denied">需要授予相册读取权限以监听系统截屏</string>
+    <string name="assist_window_title">截屏快捷助手</string>
+    <string name="assist_title">已截屏</string>
+    <string name="assist_scroll">长截图</string>
+    <string name="assist_region">局部</string>
+    <string name="assist_edit">编辑</string>
+
+    <string name="export_advanced_title">导出与高级</string>
+    <string name="export_format_label">导出图片格式</string>
+    <string name="export_quality_fmt">压缩画质：%1$d%%</string>
+    <string name="language_title">软件语言</string>
+    <string name="language_change">切换</string>
+    <string name="language_system">跟随系统</string>
+    <string name="language_en">English</string>
+    <string name="language_zh">简体中文</string>
+    <string name="diagnostics_label">拼接诊断日志</string>
+    <string name="diagnostics_desc">记录每帧匹配得分与间距，便于排查个别应用适配问题</string>
+    <string name="open_test_page">打开滚动测试页</string>
+    <string name="share_diagnostics">分享诊断日志</string>
+
+    <string name="usage_subtitle">使用说明</string>
+    <string name="usage">1. 将「截屏」和「局部截图」磁贴添加到控制中心（单击主磁贴默认全屏截图，长按任意磁贴弹出长截图 / 全屏 / 局部选择浮窗），或使用上方快速入口。\n2. 滚动长截图过程中可上下拖动悬浮控制条停靠顶部或底部；自动模式下触摸屏幕任意位置即可立即接管为手动。\n3. 编辑页支持四边裁切、画笔/框选马赛克及程度粗细调节、「标注」合一的画笔/方框与 RGB 取色盘；未编辑时点「分页保存」可进入逐页编辑后再全部保存。\n4. 支持 PNG / WebP / JPEG 导出，通知栏可直接分享、复制或删除。</string>
+
+    <string name="capturing">正在截图…</string>
+    <string name="capture_failed">截图失败：无法读取画面</string>
+    <string name="save_failed">图片保存失败</string>
+    <string name="saved_to_gallery">已保存到相册：%1$d×%2$d</string>
+    <string name="saved_split_pages">已分页保存 %1$d 张图片至相册</string>
+    <string name="copied_to_clipboard">已复制到剪贴板</string>
+    <string name="deleted_screenshot">已删除该截图</string>
+    <string name="action_copy">复制</string>
+    <string name="action_delete">删除</string>
+    <string name="notification_channel">截图保存通知</string>
+    <string name="notification_saved">截图已保存</string>
+
+    <string name="overlay_window_title">长截图控制条</string>
+    <string name="overlay_title_auto">自动滚动 · %1$s 屏</string>
+    <string name="overlay_title_manual">手动滚动 · %1$s 屏</string>
+    <string name="overlay_title_bottom">已到底部 · %1$s 屏</string>
+    <string name="overlay_title_full">已达上限 · %1$s 屏</string>
+
+    <string name="overlay_manual_title">手动滚动</string>
+    <string name="overlay_manual_subtitle">请缓慢向下滑动 · 拖动控制条可上下停靠</string>
+    <string name="overlay_auto_subtitle">连续下滑中 · 触摸屏幕可随时接管</string>
+    <string name="overlay_switched_subtitle">已切回手动 · 继续滑动或点完成</string>
+    <string name="overlay_bottom_subtitle">点完成保存，或手动继续下拉</string>
+    <string name="overlay_full_subtitle">已达最大长度，请点完成保存</string>
+    <string name="overlay_capture_failed">截屏重试中 · 可继续或完成</string>
+    <string name="overlay_gap_hint">滑动过快 · 请稍回滑接上</string>
+    <string name="overlay_scroll_up_hint">检测到向上滑 · 请向下滚动</string>
+    <string name="overlay_auto_paused_hint">自动暂停 · 请手动微调或点完成</string>
+
+    <string name="overlay_btn_pause">暂停</string>
+    <string name="overlay_btn_auto">自动</string>
+    <string name="overlay_btn_cancel">✕</string>
+    <string name="overlay_btn_done">完成</string>
+
+    <string name="region_ratio_free">自由</string>
+    <string name="region_full">全屏</string>
+    <string name="region_cancel">取消</string>
+    <string name="region_edit">编辑</string>
+
+    <string name="preview_title">预览与编辑</string>
+    <string name="preview_metrics_fmt">%1$d × %2$d · %3$s 屏</string>
+    <string name="preview_undo">撤销</string>
+    <string name="preview_reset">重置</string>
+    <string name="preview_discard">放弃</string>
+    <string name="preview_split">分页保存</string>
+    <string name="preview_share">分享</string>
+    <string name="preview_save">保存</string>
+    <string name="crop_handle_top">▲ 顶部裁切</string>
+    <string name="crop_handle_bottom">▼ 底部裁切</string>
+    <string name="tool_crop">裁切</string>
+    <string name="tool_mosaic">马赛克</string>
+    <string name="tool_annotate">标注</string>
+    <string name="tool_beautify">套壳美化</string>
+    <string name="tool_rect">方框</string>
+    <string name="tool_pen">画笔</string>
+    <string name="tool_arrow">箭头</string>
+    <string name="tool_line">直线</string>
+    <string name="tool_oval">椭圆</string>
+    <string name="tool_step">序号</string>
+    <string name="tool_text">文字</string>
+    <string name="tool_spotlight">聚光灯</string>
+
+    <string name="preview_redo">重做</string>
+    <string name="preview_recognize_desc">识别文字与二维码</string>
+    <string name="text_note_hint">输入批注文字</string>
+
+    <string name="frame_none">原图</string>
+    <string name="frame_monet">莫奈</string>
+    <string name="frame_ocean">海洋</string>
+    <string name="frame_sunset">落日</string>
+    <string name="frame_forest">森系</string>
+    <string name="frame_slate">深灰</string>
+    <string name="frame_light">极简白</string>
+
+    <string name="split_prev_page">上一页</string>
+    <string name="split_next_page">下一页</string>
+    <string name="split_page_fmt">第 %1$d / %2$d 页</string>
+    <string name="split_edit_entered">已拆分为 %1$d 页，可逐页编辑后保存</string>
+    <string name="preview_save_all_fmt">保存全部 (%1$d)</string>
+    <string name="split_add_line">+ 分割线</string>
+    <string name="split_del_line">- 分割线</string>
+    <string name="split_confirm">确定切分</string>
+    <string name="split_save_this">存本页</string>
+    <string name="split_lines_count_fmt">共 %1$d 页</string>
+
+    <string name="recognize_title">文字与二维码识别</string>
+    <string name="recognize_qr_header">二维码 / 条码内容</string>
+    <string name="recognize_open_link">打开链接</string>
+    <string name="recognize_text_header">识别文字（可选择复制）</string>
+    <string name="recognize_empty">未检测到可读文字或二维码</string>
+
+    <string name="action_delayed_capture">延时 3 秒</string>
+    <string name="action_stitch_photos">多图拼接</string>
+    <string name="chooser_delay_label">延时截屏</string>
+    <string name="delay_none">无</string>
+    <string name="delay_3s">3 秒</string>
+    <string name="delay_5s">5 秒</string>
+    <string name="delay_countdown_title">延时倒计时</string>
+
+    <string name="auto_finish_label">自动滚到底后直接完成</string>
+    <string name="auto_finish_desc">检测到页面见底后自动结束截图并进入预览或保存</string>
+    <string name="save_dir_title">保存目录</string>
+    <string name="save_dir_dialog_msg">自定义位于 Pictures/ 下的保存子目录名：</string>
+    <string name="save_dir_reset">默认目录</string>
+
+    <string name="stitch_title">多图拼接</string>
+    <string name="stitch_vertical">纵向长图</string>
+    <string name="stitch_horizontal">横向并排</string>
+    <string name="stitch_pick_photos">选择图片</string>
+    <string name="stitch_spacing">间距</string>
+    <string name="stitch_corner">圆角</string>
+    <string name="stitch_empty_hint">从相册选择 2–12 张图片，支持纵向拼长图或横向并排拼图</string>
+
+    <string name="history_title">截图历史</string>
+    <string name="history_view_all">全部历史</string>
+    <string name="history_search_hint">搜索文件名</string>
+    <string name="history_filter_all">全部</string>
+    <string name="history_filter_stitch">拼图</string>
+    <string name="history_empty">暂无匹配的截图记录</string>
+    <string name="history_selected_fmt">已选 %1$d 项</string>
+    <string name="history_delete_confirm">确定永久删除选中的 %1$d 张截图？</string>
+    <string name="history_deleted_fmt">已删除 %1$d 张截图</string>
+
+    <string name="chooser_title">选择截图方式</string>
+    <string name="chooser_scroll">长截图</string>
+    <string name="chooser_full">全屏截图</string>
+    <string name="chooser_region">局部截图</string>
+    <string name="chooser_scroll_mode">滚动方式</string>
+    <string name="chooser_settings">设置</string>
+
+    <string name="color_picker_title">RGB 取色盘</string>
+    <string name="color_picker_apply">应用</string>
+    <string name="color_picker_custom_desc">自定义 RGB 颜色</string>
+    <string name="pen_width_label">笔宽</string>
+
+    <string name="mosaic_mode_label">模式</string>
+    <string name="mosaic_mode_brush">画笔</string>
+    <string name="mosaic_mode_rect">框选</string>
+    <string name="mosaic_intensity_label">程度</string>
+    <string name="mosaic_brush_size_label">粗细</string>
+
+    <string name="test_section_title">多屏拼接测试区</string>
+    <string name="test_card_1_title">测试卡片 01 · 全帧对齐引擎</string>
+    <string name="test_card_1_body">采用 128 列全帧 RGB 特征与 85% 截尾误差评估，自动跳过固定顶栏、底栏与悬浮按钮，在纹理区域选取最干净的像素接缝。</string>
+    <string name="test_card_2_title">测试卡片 02 · 连续无惯性滚动</string>
+    <string name="test_card_2_body">滚动过程中同步流水线采样并实时拼接，配合抬指前短驻留消除惯性甩尾，兼顾顺滑观感与像素级精度。</string>
+    <string name="test_card_3_title">测试卡片 03 · 过场自愈与分屏裁切</string>
+    <string name="test_card_3_body">从快捷设置启动时自动等待系统控制中心收起并支持分屏窗口识别与磁盘流式分块缓存，长图最高可达 36000 像素。</string>
+    <string name="test_card_4_title">测试卡片 04 · 四边裁切与隐私打码</string>
+    <string name="test_card_4_body">支持长截图与局部截图的上下左右四边精修裁切、双指放大、实时马赛克打码、标注及超长图自动分页保存。</string>
+    <string name="test_card_5_title">测试卡片 05 · Monet 动态取色</string>
+    <string name="test_card_5_body">主界面、悬浮控制条、区域框选器与编辑器均跟随系统壁纸 Monet 主题色、深浅色外观与系统语言自动适配。</string>
+    <string name="test_card_6_title">测试卡片 06 · 测试区底部</string>
+    <string name="test_card_6_body">测试区域底部标记。自动滚动运行至此会稳定识别到底部并暂停，等待点击「完成」保存。</string>
+
+    <string name="accessibility_service_summary">截取滚动长图、局部区域与全屏截图</string>
+    <string name="accessibility_service_description">仅在你主动触发截图时截取屏幕并辅助滚动，仅监听滚动事件以便你触摸屏幕时立即接管，不会读取或上传任何屏幕内容。</string>
+</resources>

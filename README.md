@@ -9,6 +9,12 @@ English | [简体中文](README_ZH.md)
 
 A full-featured **Material 3 + Monet** screenshot suite for Android 11+ (API 30+) built around `AccessibilityService.takeScreenshot()` — delivering continuous pipelined scrolling capture, region capture, delayed capture, multi-photo collage stitching, 4-edge cropping, rich annotations, offline OCR & QR recognition, beautified gradient frames, and history management without `MediaProjection` consent dialogs.
 
+## Screenshots
+
+| Floating Chooser | Region Capture | Annotate & Crop | Beautify Frame |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/capture-chooser.png" width="200" alt="Floating Capture Chooser" /> | <img src="docs/screenshots/region-capture.png" width="200" alt="Region Capture" /> | <img src="docs/screenshots/editor-annotate.png" width="200" alt="Annotate and 4-Edge Crop Editor" /> | <img src="docs/screenshots/editor-beautify.png" width="200" alt="Monet Beautify Frame" /> |
+
 ## Download
 
 Grab the latest signed APK from [**GitHub Releases**](https://github.com/DDG667/SnapFlow/releases/latest):

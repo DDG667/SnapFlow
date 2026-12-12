@@ -9,6 +9,12 @@
 
 一款基于 Android 11+（API 30+）`AccessibilityService.takeScreenshot()` 构建的 **Material 3 + Monet** 全功能截图工具套件——无需反复弹出 `MediaProjection` 录屏授权确认框，即可提供流畅的流水线长截图、区域截图、延时截图、多图拼接、四边裁剪、丰富标注、离线 OCR / 二维码识别、渐变圆角美化相框与历史记录管理。
 
+## 界面预览
+
+| 悬浮选择器 | 区域截图 | 裁剪与标注 | 美化相框 |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/capture-chooser.png" width="200" alt="悬浮选择器" /> | <img src="docs/screenshots/region-capture.png" width="200" alt="区域截图" /> | <img src="docs/screenshots/editor-annotate.png" width="200" alt="裁剪与标注编辑器" /> | <img src="docs/screenshots/editor-beautify.png" width="200" alt="Monet 美化相框" /> |
+
 ## 下载安装
 
 前往 [**GitHub Releases**](https://github.com/DDG667/SnapFlow/releases/latest) 下载最新签名版 APK：

@@ -1,6 +1,21 @@
 # SnapFlow (`轻截`)
 
+English | [简体中文](README_ZH.md)
+
+[![Build](https://github.com/DDG667/SnapFlow/actions/workflows/build.yml/badge.svg)](https://github.com/DDG667/SnapFlow/actions/workflows/build.yml)
+[![Latest Release](https://img.shields.io/github/v/release/DDG667/SnapFlow)](https://github.com/DDG667/SnapFlow/releases/latest)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+![Android 11+](https://img.shields.io/badge/Android-11%2B%20(API%2030%2B)-3DDC84.svg)
+
 A full-featured **Material 3 + Monet** screenshot suite for Android 11+ (API 30+) built around `AccessibilityService.takeScreenshot()` — delivering continuous pipelined scrolling capture, region capture, delayed capture, multi-photo collage stitching, 4-edge cropping, rich annotations, offline OCR & QR recognition, beautified gradient frames, and history management without `MediaProjection` consent dialogs.
+
+## Download
+
+Grab the latest signed APK from [**GitHub Releases**](https://github.com/DDG667/SnapFlow/releases/latest):
+
+- `app-arm64-v8a-release.apk` — Recommended for most modern Android phones (smaller size)
+- `app-armeabi-v7a-release.apk` — For older 32-bit ARM devices
+- `app-universal-release.apk` — Fat APK supporting all ABIs
 
 ## Features
 

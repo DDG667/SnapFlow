@@ -19,9 +19,12 @@
 
 前往 [**GitHub Releases**](https://github.com/DDG667/SnapFlow/releases/latest) 下载最新签名版 APK：
 
-- `app-arm64-v8a-release.apk` — 绝大多数现代 Android 手机推荐（体积最小）
-- `app-armeabi-v7a-release.apk` — 适用于旧款 32 位 ARM 设备
-- `app-universal-release.apk` — 全架构通用安装包
+- **Full 版**（内置 ML Kit 中英文离线 OCR + ZXing 二维码识别）：
+  - `app-full-arm64-v8a-release.apk` — 绝大多数现代 Android 手机推荐（体积最小）
+  - `app-full-armeabi-v7a-release.apk` — 适用于旧款 32 位 ARM 设备
+  - `app-full-universal-release.apk` — 全架构通用安装包
+- **FOSS 版**（100% 纯开源，面向 F-Droid，仅包含 ZXing 二维码/条码识别，不含闭源依赖）：
+  - `app-foss-release.apk`
 
 ## 核心特性
 
@@ -53,13 +56,13 @@
 需要 JDK 17–21 与 Android SDK（`compileSdk 36`、`minSdk 30`）：
 
 ```bash
-./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
-# 可选按 ABI 分包构建 Release APK（arm64-v8a + armeabi-v7a + universal）：
-./gradlew :app:assembleRelease -PsplitApks=true
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:testFullDebugUnitTest :app:testFossDebugUnitTest :app:assembleFullDebug :app:assembleFullRelease :app:assembleFossRelease
+# 可选按 ABI 分包构建 full 版 Release APK（arm64-v8a + armeabi-v7a + universal）：
+./gradlew :app:assembleFullRelease -PsplitApks=true
+adb install -r app/build/outputs/apk/full/debug/app-full-debug.apk
 ```
 
-如需构建正式签名包，请在项目根目录提供 `keystore.properties`（包含 `storeFile`、`storePassword`、`keyAlias`、`keyPassword`），或配置环境变量 `KEYSTORE_FILE` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`。
+如需构建正式签名包，请在项目根目录提供 `keystore.properties`（包含 `storeFile`、`storePassword`、`keyAlias`、`keyPassword`），或配置环境变量 `KEYSTORE_FILE` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`；未提供正式签名配置时，Release 构建会按 F-Droid 规范输出未签名 APK。
 
 ## 项目架构
 
@@ -73,7 +76,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | `rust/snapflow-native/` | 原生 Rust `libsnapflow_native.so`（`AndroidBitmap_lockPixels` 零拷贝 RGB 签名提取、SIMD 友好 `row_diff`、O(n) 截尾 L1 匹配，并支持自动回退至 Kotlin 实现） |
 | `RegionSelectionView.kt` / `RegionCaptureActivity.kt` | 交互式自由/固定比例区域截图流程 |
 | `PreviewActivity.kt` / `LongCropView.kt` / `ImageEditor.kt` | 瓦片浏览、四边裁剪、马赛克/标注工具、撤销重做、双指缩放平移、相框美化、可视化分割线与分页编辑 |
-| `TextQrRecognizer.kt` | 离线 ML Kit 中英文 OCR 与 ZXing 二维码/条形码识别 |
+| `TextQrRecognizer.kt` / `OcrEngine.kt` | 离线 ZXing 二维码/条码识别与分风味 OCR 隔离（`full` 含 ML Kit 中英文 OCR，`foss` 为纯开源存根） |
 | `PhotoStitchActivity.kt` / `HistoryActivity.kt` / `RecentCapturesStore.kt` | 多图拼接器与可搜索批量历史浏览器 |
 | `ImageSaver.kt` / `ScreenshotActionReceiver.kt` | 自定义目录 PNG/WebP/JPEG 导出、分页保存、剪贴板复制与 `BigPictureStyle` 通知快捷操作 |
 | `MainActivity.kt` / `ScrollTestActivity.kt` | Material 3 主控制台、快捷入口、最近截图栏、设置与专用长截图测试列表 |

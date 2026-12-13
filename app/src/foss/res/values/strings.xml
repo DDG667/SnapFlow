@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_recognize_desc">Scan QR &amp; barcodes</string>
+    <string name="recognize_title">QR / Barcodes</string>
+    <string name="recognize_empty">No QR codes or barcodes found</string>
+</resources>

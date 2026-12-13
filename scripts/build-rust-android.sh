@@ -72,7 +72,9 @@ if [ ! -d "$LLVM_BIN" ]; then
     exit 1
 fi
 
-TARGET_FLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
+CARGO_HOME_DIR="${CARGO_HOME:-$HOME/.cargo}"
+RUST_SYSROOT="$(rustc --print sysroot)"
+ENCODED_RUSTFLAGS="-Clink-arg=-Wl,-z,max-page-size=16384"$'\x1f'"--remap-path-prefix=${ROOT_DIR}=/snapflow"$'\x1f'"--remap-path-prefix=${CARGO_HOME_DIR}=/cargo"$'\x1f'"--remap-path-prefix=${RUST_SYSROOT}=/rustc-sysroot"
 
 for abi in "${ABIS[@]}"; do
     case "$abi" in
@@ -109,9 +111,9 @@ for abi in "${ABIS[@]}"; do
 
     echo "Building snapflow-native ($abi -> $TARGET) with NDK $(basename "$NDK_DIR")"
     export "CARGO_TARGET_${ENV_KEY}_LINKER=$LINKER"
-    export "CARGO_TARGET_${ENV_KEY}_RUSTFLAGS=$TARGET_FLAGS"
+    export CARGO_ENCODED_RUSTFLAGS="$ENCODED_RUSTFLAGS"
 
-    cargo build --manifest-path "$CRATE_DIR/Cargo.toml" --release --target "$TARGET"
+    cargo build --locked --manifest-path "$CRATE_DIR/Cargo.toml" --release --target "$TARGET"
 
     mkdir -p "$OUT_DIR/$abi"
     cp "$CRATE_DIR/target/$TARGET/release/libsnapflow_native.so" "$OUT_DIR/$abi/libsnapflow_native.so"

@@ -25,8 +25,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Set up Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: '1.100.1'
           targets: aarch64-linux-android,armv7-linux-androideabi
 
       - name: Cache Rust dependencies
@@ -38,17 +39,18 @@ jobs:
         run: |
           python3 -c '
           import xml.etree.ElementTree as ET
-          en = {e.attrib["name"] for e in ET.parse("app/src/main/res/values/strings.xml").getroot().findall("string")}
-          zh = {e.attrib["name"] for e in ET.parse("app/src/main/res/values-zh/strings.xml").getroot().findall("string")}
-          assert en == zh, f"Mismatch: en-zh={en-zh}, zh-en={zh-en}"
-          print(f"Strings parity OK: {len(en)} keys")
+          for base in ["app/src/main/res", "app/src/foss/res"]:
+              en = {e.attrib["name"] for e in ET.parse(f"{base}/values/strings.xml").getroot().findall("string")}
+              zh = {e.attrib["name"] for e in ET.parse(f"{base}/values-zh/strings.xml").getroot().findall("string")}
+              assert en == zh, f"{base} mismatch: en-zh={en-zh}, zh-en={zh-en}"
+              print(f"{base} strings parity OK: {len(en)} keys")
           '
 
       - name: Run Rust unit tests
-        run: cargo test --manifest-path rust/snapflow-native/Cargo.toml
+        run: cargo test --locked --manifest-path rust/snapflow-native/Cargo.toml
 
       - name: Run unit tests
-        run: ./gradlew :app:testDebugUnitTest
+        run: ./gradlew :app:testFullDebugUnitTest :app:testFossDebugUnitTest
 
       - name: Decode optional release keystore
         env:
@@ -61,29 +63,89 @@ jobs:
             exit 1
           fi
 
-      - name: Build Debug & Split Release APKs
+      - name: Build Debug, Split Full Release & FOSS Release APKs
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
           KEYSTORE_FILE: release.keystore
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:assembleDebug :app:assembleRelease -PsplitApks=true
+        run: |
+          ./gradlew :app:assembleFullDebug :app:assembleFullRelease -PsplitApks=true
+          ./gradlew :app:assembleFossRelease
+
+      - name: Verify FOSS APK F-Droid compliance
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          python3 - <<'PY'
+          import glob, os, struct, zipfile
+
+          apks = sorted(glob.glob("app/build/outputs/apk/foss/release/app-foss-release*.apk"))
+          assert len(apks) == 1, f"Expected 1 FOSS release APK, found: {apks}"
+          apk_path = apks[0]
+          print(f"Inspecting FOSS APK: {apk_path} ({os.path.getsize(apk_path)} bytes)")
+
+          forbidden_dex = [b"com/google/mlkit", b"com/google/android/gms", b"com/google/firebase"]
+          forbidden_entries = ["mlkit", "barhopper", "libocr"]
+          sig_files = []
+
+          with zipfile.ZipFile(apk_path) as zf:
+              for name in zf.namelist():
+                  low = name.lower()
+                  for bad in forbidden_entries:
+                      assert bad not in low, f"Forbidden entry '{bad}' found in FOSS APK: {name}"
+                  if low.startswith("meta-inf/") and (
+                      low.endswith((".rsa", ".dsa", ".ec")) or low == "meta-inf/cert.sf"
+                  ):
+                      sig_files.append(name)
+                  if name.startswith("classes") and name.endswith(".dex"):
+                      dex = zf.read(name)
+                      for needle in forbidden_dex:
+                          assert needle not in dex, f"Forbidden class prefix {needle!r} found in {name}"
+
+          raw = open(apk_path, "rb").read()
+          magic_idx = raw.rfind(b"APK Sig Block 42")
+          if magic_idx != -1:
+              size_of_block = struct.unpack_from("<Q", raw, magic_idx - 8)[0]
+              block_start = magic_idx + 16 - size_of_block - 8
+              pos = block_start + 8
+              end = magic_idx - 8
+              block_ids = []
+              while pos + 12 <= end:
+                  entry_len = struct.unpack_from("<Q", raw, pos)[0]
+                  entry_id = struct.unpack_from("<I", raw, pos + 8)[0]
+                  block_ids.append(hex(entry_id))
+                  assert entry_id != 0x504B4453, "Google Play DependencyInfo block (0x504b4453) found in APK Signing Block"
+                  pos += 8 + entry_len
+              print("APK Signing Block IDs:", block_ids)
+          else:
+              print("APK Signing Block: absent (unsigned)")
+
+          if not os.environ.get("KEYSTORE_BASE64"):
+              assert not sig_files, f"Expected unsigned FOSS APK without keystore, found signatures: {sig_files}"
+              assert magic_idx == -1, "Expected no APK Signing Block without keystore"
+
+          print("FOSS APK F-Droid compliance checks PASSED.")
+          PY
 
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
           name: snapflow-apks
           path: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/full/debug/*.apk
+            app/build/outputs/apk/full/release/*.apk
+            app/build/outputs/apk/foss/release/*.apk
 
       - name: Upload Release APKs
         if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v4
         with:
           name: snapflow-release-apks
-          path: app/build/outputs/apk/release/*.apk
+          path: |
+            app/build/outputs/apk/full/release/*.apk
+            app/build/outputs/apk/foss/release/*.apk
 
   release:
     needs: build

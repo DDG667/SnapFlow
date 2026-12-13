@@ -1,0 +1,13 @@
+SnapFlow is a Material 3 + Monet screenshot suite for Android 11+ (API 30+) built around AccessibilityService.takeScreenshot() — capturing full screens, regions, and long scrolling pages without recurring MediaProjection consent dialogs.
+
+Key Features:
+* Quick Settings Tiles & Floating Chooser: Single-tap the main tile for a full-screen shot (or to stop scroll capture); long-press to choose scroll, full, region, manual/auto scroll mode, and 0s / 3s / 5s countdown delay. A dedicated Region tile opens the interactive cropper directly.
+* Rust-Accelerated Scrolling Capture: Continuous zero-fling smooth scrolling with 128-column RGB alignment (Rust JNI native engine with Kotlin fallback), automatic fixed header/FAB skipping, SystemUI shade collapse waiting, split-screen boundary cropping, and instant touch-to-manual takeover.
+* 4-Edge Crop & Rich Annotation Editor: Two-finger zoom/pan (1x–3x), 4-edge and 4-corner handles, freehand brush and box mosaic redaction, Pen / Arrow / Line / Box / Oval / Step Badge / Text / Spotlight tools, 2D HSV/RGB color wheel, Undo/Redo, and 6 Monet gradient beautify frames.
+* Visual Page Splitting & Multi-Photo Stitch: Drag or edit custom split lines for tall captures, or join 2–12 gallery images vertically or horizontally with custom spacing and corner radius.
+* History, Custom Export & Offline QR Scan: Export PNG / WebP / JPEG to a customizable Pictures folder, share or copy from BigPictureStyle notifications, browse/search capture history, and decode QR codes / barcodes offline via ZXing.
+
+Privacy & Freedom (FOSS Build):
+* 100% offline — no INTERNET permission, no analytics, no proprietary SDKs.
+* The Accessibility Service only captures screenshots when explicitly triggered by you and watches scroll events solely to yield control the moment you touch the screen.
+* The F-Droid (foss) edition excludes proprietary ML Kit OCR and includes offline ZXing QR/barcode scanning only.

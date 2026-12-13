@@ -1,0 +1,5 @@
+* Rust JNI native scroll alignment engine (arm64-v8a & armeabi-v7a) with automatic Kotlin fallback
+* Custom visual split lines and per-page multi-screen editor
+* Multi-photo vertical/horizontal collage stitcher and searchable history browser
+* Delayed countdown pill (3s / 5s) and opt-in system screenshot assist
+* Offline ZXing QR & barcode scanning and Material 3 Monet themes

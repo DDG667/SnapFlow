@@ -54,6 +54,22 @@ android {
         }
     }
 
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("full") {
+            dimension = "distribution"
+            proguardFile("proguard-full.pro")
+        }
+        create("foss") {
+            dimension = "distribution"
+        }
+    }
+
     signingConfigs {
         create("release") {
             if (releaseKeystoreFile != null) {
@@ -73,10 +89,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = if (releaseKeystoreFile != null) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            if (releaseKeystoreFile != null) {
+                signingConfig = signingConfigs.getByName("release")
             }
         }
     }
@@ -107,6 +121,10 @@ val buildRustNative by tasks.registering(Exec::class) {
     if (lockFile.isFile) {
         inputs.file(lockFile)
     }
+    val toolchainFile = rootProject.file("rust-toolchain.toml")
+    if (toolchainFile.isFile) {
+        inputs.file(toolchainFile)
+    }
     outputs.dir(outDir)
     commandLine(
         "bash",
@@ -131,6 +149,6 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("com.google.zxing:core:3.5.3")
-    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+    "fullImplementation"("com.google.mlkit:text-recognition-chinese:16.0.1")
     testImplementation("junit:junit:4.13.2")
 }

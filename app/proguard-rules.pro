@@ -23,6 +23,5 @@
     public static *** inflate(android.view.LayoutInflater);
 }
 -keep class dev.cplusdroid.screenshot.NativeStitchBridge { *; }
--dontwarn com.google.mlkit.**
 -dontwarn com.google.zxing.**
 -dontwarn javax.annotation.**

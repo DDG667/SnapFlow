@@ -19,9 +19,12 @@ A full-featured **Material 3 + Monet** screenshot suite for Android 11+ (API 30+
 
 Grab the latest signed APK from [**GitHub Releases**](https://github.com/DDG667/SnapFlow/releases/latest):
 
-- `app-arm64-v8a-release.apk` — Recommended for most modern Android phones (smaller size)
-- `app-armeabi-v7a-release.apk` — For older 32-bit ARM devices
-- `app-universal-release.apk` — Fat APK supporting all ABIs
+- **Full flavor** (includes bundled ML Kit Chinese+Latin offline OCR + ZXing QR/barcode scanning):
+  - `app-full-arm64-v8a-release.apk` — Recommended for most modern Android phones (smaller size)
+  - `app-full-armeabi-v7a-release.apk` — For older 32-bit ARM devices
+  - `app-full-universal-release.apk` — Fat APK supporting all ABIs
+- **FOSS flavor** (100% open-source F-Droid-ready build with ZXing QR/barcode scanning and zero proprietary dependencies):
+  - `app-foss-release.apk`
 
 ## Features
 
@@ -53,13 +56,13 @@ Grab the latest signed APK from [**GitHub Releases**](https://github.com/DDG667/
 Requires JDK 17–21 and Android SDK (`compileSdk 36`, `minSdk 30`):
 
 ```bash
-./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
-# Optional per-ABI split release APKs (arm64-v8a + armeabi-v7a + universal):
-./gradlew :app:assembleRelease -PsplitApks=true
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:testFullDebugUnitTest :app:testFossDebugUnitTest :app:assembleFullDebug :app:assembleFullRelease :app:assembleFossRelease
+# Optional per-ABI split release APKs for full flavor (arm64-v8a + armeabi-v7a + universal):
+./gradlew :app:assembleFullRelease -PsplitApks=true
+adb install -r app/build/outputs/apk/full/debug/app-full-debug.apk
 ```
 
-For signed release builds, provide `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) in the project root or set `KEYSTORE_FILE` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`.
+For signed release builds, provide `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) in the project root or set `KEYSTORE_FILE` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`. Without a release keystore, release builds intentionally emit unsigned APKs (required for F-Droid).
 
 ## Architecture
 
@@ -73,7 +76,7 @@ For signed release builds, provide `keystore.properties` (`storeFile`, `storePas
 | `rust/snapflow-native/` | Native Rust `libsnapflow_native.so` (`AndroidBitmap_lockPixels` zero-copy RGB signature extraction, SIMD-friendly `row_diff`, and O(n) trimmed L1 matching with automatic Kotlin fallback) |
 | `RegionSelectionView.kt` / `RegionCaptureActivity.kt` | Interactive freehand/aspect-locked region capture flow |
 | `PreviewActivity.kt` / `LongCropView.kt` / `ImageEditor.kt` | Tiled viewer, 4-edge crop, Mosaic/Annotate tools, Undo/Redo, 2-finger zoom/pan, Beautify frames, visual Split lines & per-page editor |
-| `TextQrRecognizer.kt` | Offline ML Kit Chinese+Latin OCR & ZXing QR/barcode recognizer |
+| `TextQrRecognizer.kt` / `OcrEngine.kt` | Offline ZXing QR/barcode recognizer + flavor-isolated OCR (`full`: ML Kit Chinese+Latin; `foss`: pure-FOSS stub) |
 | `PhotoStitchActivity.kt` / `HistoryActivity.kt` / `RecentCapturesStore.kt` | Multi-photo collage stitcher and searchable batch history browser |
 | `ImageSaver.kt` / `ScreenshotActionReceiver.kt` | Custom-folder PNG/WebP/JPEG export, custom split-page saving, clipboard copy, `BigPictureStyle` notification actions |
 | `MainActivity.kt` / `ScrollTestActivity.kt` | Material 3 hub, quick actions, recent captures strip, settings, and dedicated scroll-test feed |

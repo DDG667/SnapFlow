@@ -4,10 +4,6 @@ import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import com.google.android.gms.tasks.Tasks
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -24,17 +20,20 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Offline OCR (Chinese + Latin via ML Kit bundled model) and QR/barcode scanner
- * (ZXing) supporting tall scrolling screenshots via overlapped slicing and
+ * Offline QR/barcode scanner (ZXing) and optional flavor-supplied offline OCR
+ * ([OcrEngine]) supporting tall scrolling screenshots via overlapped slicing and
  * dark-mode / low-contrast fallback binarizers.
  */
 object TextQrRecognizer {
 
     private const val TAG = "TextQrRecognizer"
-    private const val OCR_CHUNK_HEIGHT = 2200
+    internal const val OCR_CHUNK_HEIGHT = 2200
     private const val QR_MAX_WIDTH = 1200
     private const val QR_CHUNK_HEIGHT = 1600
-    private const val CHUNK_OVERLAP = 160
+    internal const val CHUNK_OVERLAP = 160
+
+    val supportsOcr: Boolean
+        get() = OcrEngine.isAvailable
 
     data class RecognitionResult(
         val qrContents: List<String>,
@@ -68,7 +67,7 @@ object TextQrRecognizer {
                     RecognitionResult(emptyList(), "")
                 } else {
                     val qrs = scanBarcodes(bitmap)
-                    val text = recognizeText(bitmap)
+                    val text = OcrEngine.recognizeText(bitmap)
                     RecognitionResult(qrs, text)
                 }
             } catch (t: Throwable) {
@@ -149,33 +148,5 @@ object TextQrRecognizer {
             }
         }
         return null
-    }
-
-    private fun recognizeText(bitmap: Bitmap): String {
-        val client = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
-        val lines = ArrayList<String>()
-        val seenTail = LinkedHashSet<String>()
-        try {
-            val ranges = computeChunkRanges(bitmap.height, OCR_CHUNK_HEIGHT, CHUNK_OVERLAP)
-            for (range in ranges) {
-                val h = range.last - range.first + 1
-                val chunk = Bitmap.createBitmap(bitmap, 0, range.first, bitmap.width, h)
-                try {
-                    val result = Tasks.await(client.process(InputImage.fromBitmap(chunk, 0)))
-                    for (block in result.textBlocks) {
-                        val txt = block.text.trim()
-                        if (txt.isNotEmpty() && !seenTail.contains(txt)) {
-                            lines.add(txt)
-                            seenTail.add(txt)
-                        }
-                    }
-                } finally {
-                    if (!chunk.isRecycled) chunk.recycle()
-                }
-            }
-        } finally {
-            client.close()
-        }
-        return lines.joinToString("\n\n")
     }
 }

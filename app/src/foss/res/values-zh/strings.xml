@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_recognize_desc">识别二维码与条码</string>
+    <string name="recognize_title">二维码 / 条码识别</string>
+    <string name="recognize_empty">未检测到二维码或条码</string>
+</resources>

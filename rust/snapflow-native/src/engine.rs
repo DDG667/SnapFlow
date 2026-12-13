@@ -108,7 +108,14 @@ pub fn extract_signature_from_rgba(
     let denom = cols.saturating_sub(1).max(1) as u64;
     let max_x = width - 1;
 
-    let mut xs = vec![0usize; cols];
+    let mut xs_stack = [0usize; DEFAULT_COLS];
+    let mut xs_heap = Vec::new();
+    let xs: &mut [usize] = if cols <= DEFAULT_COLS {
+        &mut xs_stack[..cols]
+    } else {
+        xs_heap.resize(cols, 0);
+        &mut xs_heap
+    };
     for (c, slot) in xs.iter_mut().enumerate() {
         let offset = ((c as u64 * (usable_w - 1) as u64) / denom) as usize;
         *slot = (margin_x + offset).min(max_x) * 4;
@@ -401,10 +408,11 @@ fn select_cut_y(
     }
 
     let win = len.min(9);
-    let mut best_idx = len - 1;
-    let mut best_avg = f64::MAX;
-    for end in (win..=len).rev() {
-        let sum: f64 = row_err[(end - win)..end].iter().sum();
+    let mut sum: f64 = row_err[(len - win)..len].iter().sum();
+    let mut best_avg = sum / win as f64;
+    let mut best_idx = len - win / 2 - 1;
+    for end in (win..len).rev() {
+        sum += row_err[end - win] - row_err[end];
         let avg = sum / win as f64;
         if avg < best_avg {
             best_avg = avg;
@@ -685,11 +693,21 @@ pub fn row_diff(
     let b_row = &b.rgb[by * row_bytes..(by + 1) * row_bytes];
 
     if col_stride <= 1 {
-        let sum: u32 = a_row
-            .iter()
-            .zip(b_row.iter())
-            .map(|(&x, &y)| x.abs_diff(y) as u32)
-            .sum();
+        let mut sum: u32 = 0;
+        let a_chunks = a_row.chunks_exact(16);
+        let b_chunks = b_row.chunks_exact(16);
+        let a_rem = a_chunks.remainder();
+        let b_rem = b_chunks.remainder();
+        for (ac, bc) in a_chunks.zip(b_chunks) {
+            let mut lane_sum = 0u32;
+            for i in 0..16 {
+                lane_sum += ac[i].abs_diff(bc[i]) as u32;
+            }
+            sum += lane_sum;
+        }
+        for (&x, &y) in a_rem.iter().zip(b_rem.iter()) {
+            sum += x.abs_diff(y) as u32;
+        }
         return sum as f64 / row_bytes as f64;
     }
 

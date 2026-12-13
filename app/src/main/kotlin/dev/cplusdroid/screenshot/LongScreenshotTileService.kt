@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import android.util.Log
 
 /**
  * Quick Settings tile for starting or finishing a scrolling long screenshot.

@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -31,6 +32,15 @@ class CaptureChooserActivity : AppCompatActivity() {
 
         binding = ActivityCaptureChooserBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        binding.chooserCard.alpha = 0f
+        binding.chooserCard.translationY = 28f * resources.displayMetrics.density
+        binding.chooserCard.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(180L)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
 
         val baseSide = (16 * resources.displayMetrics.density).toInt()
         val baseBottom = (24 * resources.displayMetrics.density).toInt()

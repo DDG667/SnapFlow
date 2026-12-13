@@ -13,6 +13,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.widget.ProgressBar
 import android.widget.TextView
 import com.google.android.material.color.DynamicColors
@@ -184,8 +185,16 @@ class CaptureOverlayController(private val serviceContext: Context) {
         }
 
         return try {
+            view.alpha = 0f
+            view.translationY = (if (dockedTop) -14f else 14f) * density
             wm.addView(view, params)
             overlayView = view
+            view.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(110L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
             Log.d(TAG, "overlay shown width=$barWidth height=$barHeightPx dockTop=$dockedTop")
             true
         } catch (t: Throwable) {

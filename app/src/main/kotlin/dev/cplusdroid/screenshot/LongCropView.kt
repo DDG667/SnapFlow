@@ -56,6 +56,7 @@ class LongCropView @JvmOverloads constructor(
     private val tiles = ArrayList<Tile>()
     private var mosaicBase: Bitmap? = null
     private val mosaicSamples = HashMap<Int, Bitmap>()
+    private val mosaicShaders = HashMap<Int, BitmapShader>()
 
     private var sourceWidth = 0
     private var sourceHeight = 0
@@ -191,6 +192,8 @@ class LongCropView @JvmOverloads constructor(
     private val srcRect = Rect()
     private val dstRect = RectF()
     private val pillRect = RectF()
+    private val tempRectF = RectF()
+    private val annoTextPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val annoPath = Path()
     private val leftExclRect = Rect()
     private val rightExclRect = Rect()
@@ -493,6 +496,7 @@ class LongCropView @JvmOverloads constructor(
             if (!bmp.isRecycled) bmp.recycle()
         }
         mosaicSamples.clear()
+        mosaicShaders.clear()
         mosaicBase?.let { if (!it.isRecycled) it.recycle() }
         mosaicBase = null
     }
@@ -622,8 +626,9 @@ class LongCropView @JvmOverloads constructor(
             val prevW = annoPaint.strokeWidth
             annoPaint.color = frameStart
             annoPaint.strokeWidth = 7f * density / zoomScale
+            tempRectF.set(leftX, topY, rightX, bottomY)
             canvas.drawRoundRect(
-                RectF(leftX, topY, rightX, bottomY),
+                tempRectF,
                 12f * density,
                 12f * density,
                 annoPaint
@@ -726,15 +731,15 @@ class LongCropView @JvmOverloads constructor(
             is ImageEditor.EditOp.HighlightRect -> {
                 annoPaint.color = op.color
                 annoPaint.strokeWidth = max(1.5f * density, op.strokeWidthFrac * w)
-                val r = RectF(op.rect.left * w, op.rect.top * h, op.rect.right * w, op.rect.bottom * h)
-                val rad = min(r.width(), r.height()) * 0.08f
-                canvas.drawRoundRect(r, rad, rad, annoPaint)
+                tempRectF.set(op.rect.left * w, op.rect.top * h, op.rect.right * w, op.rect.bottom * h)
+                val rad = min(tempRectF.width(), tempRectF.height()) * 0.08f
+                canvas.drawRoundRect(tempRectF, rad, rad, annoPaint)
             }
             is ImageEditor.EditOp.OvalRect -> {
                 annoPaint.color = op.color
                 annoPaint.strokeWidth = max(1.5f * density, op.strokeWidthFrac * w)
-                val r = RectF(op.rect.left * w, op.rect.top * h, op.rect.right * w, op.rect.bottom * h)
-                canvas.drawOval(r, annoPaint)
+                tempRectF.set(op.rect.left * w, op.rect.top * h, op.rect.right * w, op.rect.bottom * h)
+                canvas.drawOval(tempRectF, annoPaint)
             }
             is ImageEditor.EditOp.LineStroke -> {
                 annoPaint.color = op.color
@@ -777,7 +782,8 @@ class LongCropView @JvmOverloads constructor(
                     radius = max(12f * density, op.sizeFrac * w * 2.1f),
                     number = op.number,
                     color = op.color,
-                    fillPaint = dotPaint
+                    fillPaint = dotPaint,
+                    textPaint = annoTextPaint
                 )
             }
             is ImageEditor.EditOp.TextNote -> {
@@ -788,12 +794,14 @@ class LongCropView @JvmOverloads constructor(
                     text = op.text,
                     textSize = max(14f * density, op.sizeFrac * w * 3.8f),
                     color = op.color,
-                    bgPaint = dotPaint
+                    bgPaint = dotPaint,
+                    textPaint = annoTextPaint,
+                    outRect = tempRectF
                 )
             }
             is ImageEditor.EditOp.SpotlightRect -> {
-                val r = RectF(op.rect.left * w, op.rect.top * h, op.rect.right * w, op.rect.bottom * h)
-                ImageEditor.drawSpotlight(canvas, r, w, h, dotPaint, annoPaint)
+                tempRectF.set(op.rect.left * w, op.rect.top * h, op.rect.right * w, op.rect.bottom * h)
+                ImageEditor.drawSpotlight(canvas, tempRectF, w, h, dotPaint, annoPaint, tempRectF)
             }
         }
     }
@@ -825,13 +833,16 @@ class LongCropView @JvmOverloads constructor(
     ) {
         if (points.isEmpty()) return
         val sample = getOrBuildMosaicSample(intensity) ?: return
-        val shader = BitmapShader(sample, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        val shader = mosaicShaders.getOrPut(intensity) {
+            BitmapShader(sample, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    filterMode = BitmapShader.FILTER_MODE_NEAREST
+                }
+            }
+        }
         mosaicShaderMatrix.reset()
         mosaicShaderMatrix.setScale(w / sample.width, h / sample.height)
         shader.setLocalMatrix(mosaicShaderMatrix)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            shader.filterMode = BitmapShader.FILTER_MODE_NEAREST
-        }
         val brushW = max(8f * density, brushWidthFrac * w)
         if (points.size == 1) {
             mosaicDotPaint.shader = shader

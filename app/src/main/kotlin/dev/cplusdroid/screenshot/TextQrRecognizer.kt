@@ -31,6 +31,61 @@ object TextQrRecognizer {
     private const val QR_MAX_WIDTH = 1200
     private const val QR_CHUNK_HEIGHT = 1600
     internal const val CHUNK_OVERLAP = 160
+    private val mainHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
+
+    internal class ByteArrayLuminanceSource(
+        width: Int,
+        height: Int,
+        private val yPlane: ByteArray,
+        private val dataWidth: Int = width,
+        private val dataHeight: Int = height,
+        private val left: Int = 0,
+        private val top: Int = 0
+    ) : LuminanceSource(width, height) {
+
+        init {
+            require(left >= 0 && top >= 0 && left + width <= dataWidth && top + height <= dataHeight)
+            require(yPlane.size >= dataWidth * dataHeight)
+        }
+
+        override fun getRow(y: Int, row: ByteArray?): ByteArray {
+            require(y in 0 until height) { "Requested row is outside the image: $y" }
+            val w = width
+            val out = if (row == null || row.size < w) ByteArray(w) else row
+            System.arraycopy(yPlane, (y + top) * dataWidth + left, out, 0, w)
+            return out
+        }
+
+        override fun getMatrix(): ByteArray {
+            val w = width
+            val h = height
+            if (w == dataWidth && h == dataHeight && left == 0 && top == 0) {
+                return yPlane
+            }
+            val matrix = ByteArray(w * h)
+            var dst = 0
+            var src = top * dataWidth + left
+            for (y in 0 until h) {
+                System.arraycopy(yPlane, src, matrix, dst, w)
+                dst += w
+                src += dataWidth
+            }
+            return matrix
+        }
+
+        override fun isCropSupported(): Boolean = true
+
+        override fun crop(left: Int, top: Int, width: Int, height: Int): LuminanceSource =
+            ByteArrayLuminanceSource(
+                width = width,
+                height = height,
+                yPlane = yPlane,
+                dataWidth = dataWidth,
+                dataHeight = dataHeight,
+                left = this.left + left,
+                top = this.top + top
+            )
+    }
 
     val supportsOcr: Boolean
         get() = OcrEngine.isAvailable
@@ -60,7 +115,6 @@ object TextQrRecognizer {
     }
 
     fun analyzeAsync(bitmap: Bitmap, onResult: (RecognitionResult) -> Unit) {
-        val mainHandler = Handler(Looper.getMainLooper())
         ImageSaver.runOnSaveThread {
             val result = try {
                 if (bitmap.isRecycled) {
@@ -117,9 +171,14 @@ object TextQrRecognizer {
                 raw
             }
             try {
-                val pixels = IntArray(chunk.width * chunk.height)
-                chunk.getPixels(pixels, 0, chunk.width, 0, 0, chunk.width, chunk.height)
-                val source = RGBLuminanceSource(chunk.width, chunk.height, pixels)
+                val nativeLuma = NativeStitchBridge.extractLuminance(chunk)
+                val source: LuminanceSource = if (nativeLuma != null) {
+                    ByteArrayLuminanceSource(chunk.width, chunk.height, nativeLuma)
+                } else {
+                    val pixels = IntArray(chunk.width * chunk.height)
+                    chunk.getPixels(pixels, 0, chunk.width, 0, 0, chunk.width, chunk.height)
+                    RGBLuminanceSource(chunk.width, chunk.height, pixels)
+                }
                 decodeWithFallbacks(reader, source)?.let { found.add(it) }
             } finally {
                 if (!chunk.isRecycled) chunk.recycle()

@@ -10,19 +10,25 @@ import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.transition.AutoTransition
+import android.transition.TransitionManager
 import android.view.View
 import android.view.WindowManager
-import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.TooltipCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import dev.cplusdroid.screenshot.databinding.ActivityPreviewBinding
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -84,6 +90,10 @@ class PreviewActivity : AppCompatActivity() {
         binding.cropView.setBitmap(payload.bitmap)
 
         setupToolsAndColors()
+        TooltipCompat.setTooltipText(binding.btnRecognize, getString(R.string.preview_recognize_desc))
+        TooltipCompat.setTooltipText(binding.btnUndo, getString(R.string.preview_undo))
+        TooltipCompat.setTooltipText(binding.btnRedo, getString(R.string.preview_redo))
+        TooltipCompat.setTooltipText(binding.btnRgbPicker, getString(R.string.color_picker_custom_desc))
 
         binding.btnRecognize.setOnClickListener {
             runRecognition()
@@ -140,6 +150,26 @@ class PreviewActivity : AppCompatActivity() {
         binding.btnSave.setOnClickListener {
             commitImage(shareAfterSave = false, splitPages = false)
         }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (saving) return
+                if (splitCtrl.splitLineModeActive) {
+                    cancelSplitAdjustment()
+                    return
+                }
+                if (binding.cropView.hasEdits() || binding.cropView.isCropped() || splitCtrl.isActive) {
+                    MaterialAlertDialogBuilder(this@PreviewActivity)
+                        .setTitle(R.string.discard_confirm_title)
+                        .setMessage(R.string.discard_confirm_msg)
+                        .setNegativeButton(R.string.region_cancel, null)
+                        .setPositiveButton(R.string.preview_discard) { _, _ -> finish() }
+                        .show()
+                } else {
+                    finish()
+                }
+            }
+        })
     }
 
     private fun setupToolsAndColors() {
@@ -303,6 +333,10 @@ class PreviewActivity : AppCompatActivity() {
                 else -> ImageEditor.EditorTool.CROP
             }
             binding.cropView.setTool(tool)
+            TransitionManager.beginDelayedTransition(
+                binding.previewRoot,
+                AutoTransition().setDuration(140L)
+            )
             binding.stylePanel.visibility =
                 if (checkedId == R.id.toolAnnotate) View.VISIBLE else View.GONE
             binding.mosaicPanel.visibility =
@@ -313,8 +347,12 @@ class PreviewActivity : AppCompatActivity() {
     }
 
     private fun setupBeautifyControls(primaryColor: Int) {
+        val density = resources.displayMetrics.density
         val secondaryContainer = MaterialColors.getColor(
             binding.root, com.google.android.material.R.attr.colorPrimaryContainer, primaryColor
+        )
+        val outline = MaterialColors.getColor(
+            binding.root, com.google.android.material.R.attr.colorOutline, Color.GRAY
         )
         beautifyConfig = ImageEditor.BeautifyConfig(
             background = ImageEditor.FrameBackground.NONE,
@@ -330,6 +368,26 @@ class PreviewActivity : AppCompatActivity() {
             R.id.frameSlate to ImageEditor.FrameBackground.SLATE,
             R.id.frameLight to ImageEditor.FrameBackground.LIGHT
         )
+        val swatchSizePx = (14 * density).roundToInt()
+        val swatchStrokePx = (1 * density).roundToInt().coerceAtLeast(1)
+        for ((btnId, bg) in frameButtons) {
+            if (bg == ImageEditor.FrameBackground.NONE) continue
+            val btn = binding.beautifyToggle.findViewById<MaterialButton>(btnId) ?: continue
+            val (startCol, endCol) = ImageEditor.frameGradientColors(beautifyConfig.copy(background = bg))
+            val swatch = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(startCol, endCol)
+            ).apply {
+                shape = GradientDrawable.OVAL
+                setSize(swatchSizePx, swatchSizePx)
+                setStroke(swatchStrokePx, outline)
+            }
+            btn.icon = swatch
+            btn.iconTint = null
+            btn.iconSize = swatchSizePx
+            btn.iconPadding = (6 * density).roundToInt()
+            btn.iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+        }
         binding.beautifyToggle.check(R.id.frameNone)
         binding.beautifyToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (!isChecked) return@addOnButtonCheckedListener
@@ -418,39 +476,54 @@ class PreviewActivity : AppCompatActivity() {
             ?: resources.displayMetrics.heightPixels.coerceAtLeast(1)
     }
 
-    private fun promptTextNote(anchor: android.graphics.PointF) {
+    private fun buildMaterialTextInputDialogView(initialText: String = ""): Pair<FrameLayout, TextInputEditText> {
         val density = resources.displayMetrics.density
-        val input = EditText(this).apply {
+        val editText = TextInputEditText(this).apply {
             hint = getString(R.string.text_note_hint)
-            setPadding((16 * density).toInt(), (12 * density).toInt(), (16 * density).toInt(), (12 * density).toInt())
+            if (initialText.isNotEmpty()) {
+                setText(initialText)
+                setSelection(initialText.length)
+            }
         }
+        val til = TextInputLayout(
+            this,
+            null,
+            com.google.android.material.R.attr.textInputOutlinedStyle
+        ).apply {
+            addView(editText)
+        }
+        val wrapper = FrameLayout(this).apply {
+            val hPad = (20 * density).toInt()
+            val vPad = (8 * density).toInt()
+            setPadding(hPad, vPad, hPad, 0)
+            addView(til)
+        }
+        return wrapper to editText
+    }
+
+    private fun promptTextNote(anchor: android.graphics.PointF) {
+        val (container, input) = buildMaterialTextInputDialogView()
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.tool_text)
-            .setView(input)
+            .setView(container)
             .setNegativeButton(R.string.region_cancel, null)
             .setPositiveButton(R.string.color_picker_apply) { _, _ ->
-                binding.cropView.addTextNote(anchor, input.text.toString())
+                binding.cropView.addTextNote(anchor, input.text?.toString().orEmpty())
             }
             .show()
     }
 
     private fun promptEditTextNote(index: Int, existing: ImageEditor.EditOp.TextNote) {
-        val density = resources.displayMetrics.density
-        val input = EditText(this).apply {
-            hint = getString(R.string.text_note_hint)
-            setText(existing.text)
-            setSelection(existing.text.length)
-            setPadding((16 * density).toInt(), (12 * density).toInt(), (16 * density).toInt(), (12 * density).toInt())
-        }
+        val (container, input) = buildMaterialTextInputDialogView(existing.text)
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.text_note_edit)
-            .setView(input)
+            .setView(container)
             .setNeutralButton(R.string.action_delete) { _, _ ->
                 binding.cropView.updateTextNote(index, "")
             }
             .setNegativeButton(R.string.region_cancel, null)
             .setPositiveButton(R.string.color_picker_apply) { _, _ ->
-                binding.cropView.updateTextNote(index, input.text.toString())
+                binding.cropView.updateTextNote(index, input.text?.toString().orEmpty())
             }
             .show()
     }
@@ -467,6 +540,7 @@ class PreviewActivity : AppCompatActivity() {
         ImageSaver.runOnSaveThread {
             val prepared = ImageEditor.applyEditsAndCrop(src, cropRect, ops)
             TextQrRecognizer.analyzeAsync(prepared) { result ->
+                if (isDestroyed || isFinishing) return@analyzeAsync
                 saving = false
                 binding.savingProgress.visibility = View.GONE
                 setActionsEnabled(true)
@@ -612,6 +686,10 @@ class PreviewActivity : AppCompatActivity() {
                 emptyList()
             }
             runOnUiThread {
+                if (isDestroyed || isFinishing) {
+                    createdBitmaps.forEach { if (!it.isRecycled) it.recycle() }
+                    return@runOnUiThread
+                }
                 saving = false
                 binding.savingProgress.visibility = View.GONE
                 if (createdBitmaps.isEmpty()) {
@@ -673,6 +751,7 @@ class PreviewActivity : AppCompatActivity() {
             val outH = rendered.height
             if (!rendered.isRecycled) rendered.recycle()
             runOnUiThread {
+                if (isDestroyed || isFinishing) return@runOnUiThread
                 saving = false
                 binding.savingProgress.visibility = View.GONE
                 setActionsEnabled(true)
@@ -758,6 +837,7 @@ class PreviewActivity : AppCompatActivity() {
             val ok = ImageSaver.copyBitmapToClipboard(appContext, outBmp)
             if (!outBmp.isRecycled) outBmp.recycle()
             runOnUiThread {
+                if (isDestroyed || isFinishing) return@runOnUiThread
                 saving = false
                 binding.savingProgress.visibility = View.GONE
                 setActionsEnabled(true)
@@ -833,6 +913,10 @@ class PreviewActivity : AppCompatActivity() {
             if (!rendered.isRecycled) rendered.recycle()
 
             runOnUiThread {
+                if (isDestroyed || isFinishing) {
+                    thumb?.first?.recycle()
+                    return@runOnUiThread
+                }
                 saving = false
                 binding.savingProgress.visibility = View.GONE
                 if (uris.isEmpty()) {
@@ -914,6 +998,10 @@ class PreviewActivity : AppCompatActivity() {
             }
 
             runOnUiThread {
+                if (isDestroyed || isFinishing) {
+                    thumb?.first?.recycle()
+                    return@runOnUiThread
+                }
                 saving = false
                 binding.savingProgress.visibility = View.GONE
                 if (uris.isEmpty()) {

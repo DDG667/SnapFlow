@@ -38,7 +38,6 @@ object CaptureEngine {
 
     private const val RETRY_ATTEMPTS = 3
     private const val RETRY_DELAY_MS = 280L
-    private const val DEFAULT_MIN_SHOT_INTERVAL_MS = 360L
     private const val OVERLAY_SETTLE_DELAY_MS = 120L
     private const val FINAL_OVERLAY_HIDE_MS = 140L
     private const val MANUAL_POLL_MS = 360L

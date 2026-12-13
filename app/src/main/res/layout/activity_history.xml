@@ -12,7 +12,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:minHeight="?attr/actionBarSize"
-        app:navigationIcon="@drawable/ic_undo"
+        app:navigationIcon="@drawable/ic_arrow_back"
         app:title="@string/history_title">
 
         <LinearLayout
@@ -59,7 +59,8 @@
         app:boxCornerRadiusBottomEnd="24dp"
         app:boxCornerRadiusBottomStart="24dp"
         app:boxCornerRadiusTopEnd="24dp"
-        app:boxCornerRadiusTopStart="24dp">
+        app:boxCornerRadiusTopStart="24dp"
+        app:endIconMode="clear_text">
 
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/historySearchInput"

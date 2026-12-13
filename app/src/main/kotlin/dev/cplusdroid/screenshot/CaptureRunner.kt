@@ -5,15 +5,16 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.widget.Toast
-import kotlin.math.min
-import kotlin.math.roundToInt
 
 /** Orchestrates scroll, region, and full-screen captures and routes outputs to preview or direct save. */
 object CaptureRunner {
 
     private const val TAG = "CaptureRunner"
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     fun isAuto(context: Context): Boolean = AppPrefs.isAuto(context)
     fun setAuto(context: Context, enabled: Boolean) = AppPrefs.setAuto(context, enabled)
@@ -76,7 +77,7 @@ object CaptureRunner {
                     }
                     ImageSaver.runOnSaveThread {
                         val processed = processFullSnapshot(appContext, snapshot)
-                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        mainHandler.post {
                             handleBitmapResult(appContext, processed, cancelled = false, prefix = ImageSaver.PREFIX_FULL)
                         }
                     }
@@ -104,7 +105,7 @@ object CaptureRunner {
                 Log.w(TAG, "openUriInPreview failed for $uri", t)
                 null
             }
-            android.os.Handler(android.os.Looper.getMainLooper()).post {
+            mainHandler.post {
                 if (decoded == null) {
                     Toast.makeText(appContext, R.string.capture_failed, Toast.LENGTH_SHORT).show()
                     return@post

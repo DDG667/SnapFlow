@@ -316,6 +316,8 @@ object ImageEditor {
         val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
         }
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val tempRectF = RectF()
 
         for (op in ops) {
             when (op) {
@@ -488,7 +490,8 @@ object ImageEditor {
                         radius = radius,
                         number = op.number,
                         color = op.color,
-                        fillPaint = dotPaint
+                        fillPaint = dotPaint,
+                        textPaint = textPaint
                     )
                 }
                 is EditOp.TextNote -> {
@@ -500,17 +503,19 @@ object ImageEditor {
                         text = op.text,
                         textSize = textSize,
                         color = op.color,
-                        bgPaint = dotPaint
+                        bgPaint = dotPaint,
+                        textPaint = textPaint,
+                        outRect = tempRectF
                     )
                 }
                 is EditOp.SpotlightRect -> {
-                    val r = RectF(
+                    tempRectF.set(
                         op.rect.left * srcW - safeCrop.left,
                         op.rect.top * srcH - safeCrop.top,
                         op.rect.right * srcW - safeCrop.left,
                         op.rect.bottom * srcH - safeCrop.top
                     )
-                    drawSpotlight(canvas, r, outW.toFloat(), outH.toFloat(), dotPaint, strokePaint)
+                    drawSpotlight(canvas, tempRectF, outW.toFloat(), outH.toFloat(), dotPaint, strokePaint, tempRectF)
                 }
             }
         }
@@ -564,23 +569,24 @@ object ImageEditor {
         radius: Float,
         number: Int,
         color: Int,
-        fillPaint: Paint
+        fillPaint: Paint,
+        textPaint: Paint = Paint(Paint.ANTI_ALIAS_FLAG)
     ) {
         fillPaint.color = Color.WHITE
         canvas.drawCircle(cx, cy, radius + max(2f, radius * 0.14f), fillPaint)
         fillPaint.color = color
         canvas.drawCircle(cx, cy, radius, fillPaint)
 
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = if (androidx.core.graphics.ColorUtils.calculateLuminance(color) > 0.6) {
-                Color.BLACK
-            } else {
-                Color.WHITE
-            }
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.DEFAULT_BOLD
-            textSize = radius * 1.18f
+        textPaint.reset()
+        textPaint.isAntiAlias = true
+        textPaint.color = if (androidx.core.graphics.ColorUtils.calculateLuminance(color) > 0.6) {
+            Color.BLACK
+        } else {
+            Color.WHITE
         }
+        textPaint.textAlign = Paint.Align.CENTER
+        textPaint.typeface = Typeface.DEFAULT_BOLD
+        textPaint.textSize = radius * 1.18f
         val fm = textPaint.fontMetrics
         val ty = cy - (fm.ascent + fm.descent) * 0.5f
         canvas.drawText(number.toString(), cx, ty, textPaint)
@@ -593,20 +599,22 @@ object ImageEditor {
         text: String,
         textSize: Float,
         color: Int,
-        bgPaint: Paint
+        bgPaint: Paint,
+        textPaint: Paint = Paint(Paint.ANTI_ALIAS_FLAG),
+        outRect: RectF = RectF()
     ) {
         if (text.isBlank()) return
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = color
-            this.textSize = textSize
-            typeface = Typeface.DEFAULT_BOLD
-        }
+        textPaint.reset()
+        textPaint.isAntiAlias = true
+        textPaint.color = color
+        textPaint.textSize = textSize
+        textPaint.typeface = Typeface.DEFAULT_BOLD
         val lines = text.trim().lines()
-        val fm = paint.fontMetrics
+        val fm = textPaint.fontMetrics
         val lineH = (fm.descent - fm.ascent) * 1.15f
         var maxW = 0f
         for (line in lines) {
-            maxW = max(maxW, paint.measureText(line))
+            maxW = max(maxW, textPaint.measureText(line))
         }
         val padH = textSize * 0.42f
         val padV = textSize * 0.28f
@@ -614,15 +622,15 @@ object ImageEditor {
         val boxH = lineH * lines.size + padV * 2f
         val left = (x - boxW * 0.5f).coerceAtLeast(4f)
         val top = (y - boxH * 0.5f).coerceAtLeast(4f)
-        val rect = RectF(left, top, left + boxW, top + boxH)
+        outRect.set(left, top, left + boxW, top + boxH)
 
         val lum = androidx.core.graphics.ColorUtils.calculateLuminance(color)
         bgPaint.color = if (lum > 0.65) Color.argb(215, 24, 24, 28) else Color.argb(225, 255, 255, 255)
-        canvas.drawRoundRect(rect, textSize * 0.35f, textSize * 0.35f, bgPaint)
+        canvas.drawRoundRect(outRect, textSize * 0.35f, textSize * 0.35f, bgPaint)
 
-        var curY = rect.top + padV - fm.ascent
+        var curY = outRect.top + padV - fm.ascent
         for (line in lines) {
-            canvas.drawText(line, rect.left + padH, curY, paint)
+            canvas.drawText(line, outRect.left + padH, curY, textPaint)
             curY += lineH
         }
     }
@@ -633,7 +641,8 @@ object ImageEditor {
         totalW: Float,
         totalH: Float,
         scrimPaint: Paint,
-        borderPaint: Paint
+        borderPaint: Paint,
+        outRect: RectF = RectF()
     ) {
         val left = focusRect.left.coerceIn(0f, totalW)
         val top = focusRect.top.coerceIn(0f, totalH)
@@ -648,7 +657,8 @@ object ImageEditor {
 
         borderPaint.color = Color.argb(220, 255, 255, 255)
         borderPaint.strokeWidth = max(2f, totalW * 0.003f)
-        canvas.drawRoundRect(RectF(left, top, right, bottom), 12f, 12f, borderPaint)
+        outRect.set(left, top, right, bottom)
+        canvas.drawRoundRect(outRect, 12f, 12f, borderPaint)
     }
 
     fun frameGradientColors(config: BeautifyConfig): Pair<Int, Int> = when (config.background) {

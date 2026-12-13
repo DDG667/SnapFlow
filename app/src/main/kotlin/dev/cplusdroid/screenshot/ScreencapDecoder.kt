@@ -2,24 +2,33 @@ package dev.cplusdroid.screenshot
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import java.io.ByteArrayOutputStream
+import java.io.ByteArrayInputStream
 import java.io.InputStream
+import java.io.SequenceInputStream
 import java.nio.ByteBuffer
 
 /**
- * Decodes `/system/bin/screencap` output — both raw RGBA_8888 frames (fast path,
- * 12-byte or 16-byte header) and PNG fallback — into software `ARGB_8888` bitmaps.
+ * Decodes `/system/bin/screencap` output — both raw RGBA_8888 frames (streaming
+ * zero-copy directly into an `ARGB_8888` [Bitmap] via [NativeStitchBridge] when
+ * available, supporting 12-byte or 16-byte headers) and PNG fallback.
  */
 object ScreencapDecoder {
 
     private const val PIXEL_FORMAT_RGBA_8888 = 1
     private const val MAX_DIMENSION_PX = 16384
+    private const val STREAM_BUFFER_BYTES = 128 * 1024
 
     data class RawHeader(
         val width: Int,
         val height: Int,
         val format: Int,
         val pixelOffset: Int
+    )
+
+    internal data class StreamHeader(
+        val width: Int,
+        val height: Int,
+        val headerBytes: Int
     )
 
     internal fun parseHeader(bytes: ByteArray, length: Int = bytes.size): RawHeader? {
@@ -50,6 +59,19 @@ object ScreencapDecoder {
         return null
     }
 
+    internal fun parseStreamHeader(head: ByteArray, length: Int = head.size): StreamHeader? {
+        if (length < 12 || head.size < length || isPng(head, length)) return null
+        val w = readLeInt(head, 0)
+        val h = readLeInt(head, 4)
+        val format = readLeInt(head, 8)
+        if (w !in 1..MAX_DIMENSION_PX || h !in 1..MAX_DIMENSION_PX) return null
+        if (format != PIXEL_FORMAT_RGBA_8888) return null
+        val pixelBytesLong = w.toLong() * h.toLong() * 4L
+        if (pixelBytesLong <= 0L || pixelBytesLong > Int.MAX_VALUE - 32L) return null
+        val headerBytes = if (length >= 16 && readLeInt(head, 12) in 0..32) 16 else 12
+        return StreamHeader(w, h, headerBytes)
+    }
+
     internal fun isPng(bytes: ByteArray, length: Int = bytes.size): Boolean {
         if (length < 8 || bytes.size < 8) return false
         return bytes[0] == 0x89.toByte() &&
@@ -63,14 +85,87 @@ object ScreencapDecoder {
     }
 
     fun decodeRawOrPng(input: InputStream): Bitmap? {
-        val baos = ByteArrayOutputStream(16 * 1024 * 1024)
-        val buf = ByteArray(64 * 1024)
-        while (true) {
-            val n = input.read(buf)
-            if (n <= 0) break
-            baos.write(buf, 0, n)
+        val head = ByteArray(16)
+        val read = readUpTo(input, head, 16)
+        if (read < 8) return null
+
+        if (isPng(head, read)) {
+            val opts = BitmapFactory.Options().apply {
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+                inMutable = false
+            }
+            return SequenceInputStream(ByteArrayInputStream(head, 0, read), input).use { seq ->
+                BitmapFactory.decodeStream(seq, null, opts)
+            }
         }
-        return decodeRawOrPng(baos.toByteArray())
+
+        val header = parseStreamHeader(head, read) ?: return null
+        val pixelBytes = header.width * header.height * 4
+        val bitmap = Bitmap.createBitmap(header.width, header.height, Bitmap.Config.ARGB_8888)
+        val leftover = (read - header.headerBytes).coerceAtLeast(0)
+
+        if (NativeStitchBridge.isAvailable) {
+            var dstOffset = 0
+            if (leftover > 0) {
+                val take = minOf(leftover, pixelBytes)
+                if (!NativeStitchBridge.copyRgbaChunk(bitmap, head, header.headerBytes, take, 0)) {
+                    bitmap.recycle()
+                    return null
+                }
+                dstOffset += take
+            }
+            val chunk = ByteArray(STREAM_BUFFER_BYTES)
+            while (dstOffset < pixelBytes) {
+                val toRead = minOf(chunk.size, pixelBytes - dstOffset)
+                val n = input.read(chunk, 0, toRead)
+                if (n <= 0) break
+                if (!NativeStitchBridge.copyRgbaChunk(bitmap, chunk, 0, n, dstOffset)) {
+                    bitmap.recycle()
+                    return null
+                }
+                dstOffset += n
+            }
+            if (dstOffset < pixelBytes) {
+                bitmap.recycle()
+                return null
+            }
+            // Drain any tiny trailing metadata bytes (up to 64 bytes) cleanly.
+            var drained = 0
+            while (drained < 64 && input.read(chunk, 0, minOf(chunk.size, 64 - drained)) > 0) {
+                drained += 64
+            }
+            return bitmap
+        }
+
+        // Pure-Kotlin exact-allocation fallback when native library is unavailable.
+        val pixels = ByteArray(pixelBytes)
+        var offset = 0
+        if (leftover > 0) {
+            val take = minOf(leftover, pixelBytes)
+            System.arraycopy(head, header.headerBytes, pixels, 0, take)
+            offset = take
+        }
+        while (offset < pixelBytes) {
+            val n = input.read(pixels, offset, pixelBytes - offset)
+            if (n <= 0) break
+            offset += n
+        }
+        if (offset < pixelBytes) {
+            bitmap.recycle()
+            return null
+        }
+        bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(pixels))
+        return bitmap
+    }
+
+    private fun readUpTo(input: InputStream, dst: ByteArray, target: Int): Int {
+        var total = 0
+        while (total < target) {
+            val n = input.read(dst, total, target - total)
+            if (n <= 0) break
+            total += n
+        }
+        return total
     }
 
     fun decodeRawOrPng(bytes: ByteArray): Bitmap? {

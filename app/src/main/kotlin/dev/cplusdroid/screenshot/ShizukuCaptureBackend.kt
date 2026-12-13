@@ -16,6 +16,7 @@ import android.view.WindowManager
 import rikka.shizuku.Shizuku
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -195,6 +196,9 @@ object ShizukuCaptureBackend : CaptureBackend {
                     }
                     try {
                         writerTask.get(5, TimeUnit.SECONDS)
+                    } catch (_: TimeoutException) {
+                        writerTask.cancel(true)
+                        Log.w(TAG, "captureScreenToFd timed out")
                     } catch (_: Throwable) {
                     }
                     if (exitCode == 0) decoded else {

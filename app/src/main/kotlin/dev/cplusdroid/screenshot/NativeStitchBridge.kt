@@ -74,6 +74,28 @@ object NativeStitchBridge {
         }
     }
 
+    fun copyRgbaChunk(
+        bmp: Bitmap,
+        src: ByteArray,
+        srcOffset: Int,
+        length: Int,
+        dstPixelByteOffset: Int
+    ): Boolean {
+        if (!isAvailable || bmp.config != Bitmap.Config.ARGB_8888) return false
+        if (srcOffset < 0 || length < 0 || dstPixelByteOffset < 0) return false
+        if (srcOffset + length > src.size) return false
+        return nativeCopyRgbaChunk(bmp, src, srcOffset, length, dstPixelByteOffset)
+    }
+
+    fun extractLuminance(bmp: Bitmap): ByteArray? {
+        if (!isAvailable || bmp.config != Bitmap.Config.ARGB_8888) return null
+        val w = bmp.width
+        val h = bmp.height
+        if (w <= 0 || h <= 0) return null
+        val luma = ByteArray(w * h)
+        return if (nativeExtractLuminance(bmp, luma)) luma else null
+    }
+
     @JvmStatic
     private external fun nativeExtractSignature(
         bitmap: Bitmap,
@@ -95,5 +117,20 @@ object NativeStitchBridge {
         safeBottom: Int,
         outInts: IntArray,
         outDoubles: DoubleArray
+    ): Boolean
+
+    @JvmStatic
+    private external fun nativeCopyRgbaChunk(
+        bitmap: Bitmap,
+        src: ByteArray,
+        srcOffset: Int,
+        length: Int,
+        dstPixelByteOffset: Int
+    ): Boolean
+
+    @JvmStatic
+    private external fun nativeExtractLuminance(
+        bitmap: Bitmap,
+        outLuma: ByteArray
     ): Boolean
 }

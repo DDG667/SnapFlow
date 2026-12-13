@@ -73,4 +73,46 @@ class ScreencapDecoderTest {
         assertTrue(ScreencapDecoder.isPng(pngPrefix))
         assertFalse(ScreencapDecoder.isPng(ByteArray(16)))
     }
+
+    @Test
+    fun parseStreamHeaderSupports16And12ByteHeadersAndRejectsPngOrInvalid() {
+        val h16 = ByteArray(16)
+        ByteBuffer.wrap(h16).order(ByteOrder.LITTLE_ENDIAN)
+            .putInt(1264)
+            .putInt(2780)
+            .putInt(1) // RGBA_8888
+            .putInt(1) // sRGB colorspace
+        val parsed16 = ScreencapDecoder.parseStreamHeader(h16, 16)
+        assertNotNull(parsed16)
+        assertEquals(1264, parsed16!!.width)
+        assertEquals(2780, parsed16.height)
+        assertEquals(16, parsed16.headerBytes)
+
+        // Legacy 12-byte header followed by an opaque white RGBA pixel (-1 int32, outside 0..32)
+        val h12 = ByteArray(16)
+        ByteBuffer.wrap(h12).order(ByteOrder.LITTLE_ENDIAN)
+            .putInt(720)
+            .putInt(1280)
+            .putInt(1)
+            .putInt(-1)
+        val parsed12 = ScreencapDecoder.parseStreamHeader(h12, 16)
+        assertNotNull(parsed12)
+        assertEquals(720, parsed12!!.width)
+        assertEquals(1280, parsed12.height)
+        assertEquals(12, parsed12.headerBytes)
+
+        val png = byteArrayOf(
+            0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52
+        )
+        assertNull(ScreencapDecoder.parseStreamHeader(png, 16))
+
+        val badDim = ByteArray(16)
+        ByteBuffer.wrap(badDim).order(ByteOrder.LITTLE_ENDIAN)
+            .putInt(0)
+            .putInt(100)
+            .putInt(1)
+            .putInt(1)
+        assertNull(ScreencapDecoder.parseStreamHeader(badDim, 16))
+    }
 }

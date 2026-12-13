@@ -10,6 +10,8 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -19,6 +21,7 @@ import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.os.BundleCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -39,6 +42,7 @@ import kotlin.math.roundToInt
 class PhotoStitchActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityPhotoStitchBinding
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val selectedUris = ArrayList<Uri>()
     private var previewBitmap: Bitmap? = null
     private var vertical = true
@@ -46,6 +50,8 @@ class PhotoStitchActivity : AppCompatActivity() {
     private var cornerPx = 12
     private var busy = false
     private var appendOnPick = false
+    private var previewGeneration = 0
+    private val previewDebounceRunnable = Runnable { rebuildPreview() }
     private lateinit var thumbAdapter: ThumbStripAdapter
 
     private val pickerLauncher = registerForActivityResult(
@@ -91,13 +97,17 @@ class PhotoStitchActivity : AppCompatActivity() {
             rebuildPreview()
         }
 
+        binding.stitchSpacingValue.text = getString(R.string.stitch_px_fmt, spacingPx)
+        binding.stitchCornerValue.text = getString(R.string.stitch_px_fmt, cornerPx)
         binding.stitchSpacingSlider.addOnChangeListener { _, value, fromUser ->
             spacingPx = value.roundToInt()
-            if (fromUser) rebuildPreview()
+            binding.stitchSpacingValue.text = getString(R.string.stitch_px_fmt, spacingPx)
+            if (fromUser) scheduleDebouncedPreview()
         }
         binding.stitchCornerSlider.addOnChangeListener { _, value, fromUser ->
             cornerPx = value.roundToInt()
-            if (fromUser) rebuildPreview()
+            binding.stitchCornerValue.text = getString(R.string.stitch_px_fmt, cornerPx)
+            if (fromUser) scheduleDebouncedPreview()
         }
 
         thumbAdapter = ThumbStripAdapter()
@@ -146,9 +156,27 @@ class PhotoStitchActivity : AppCompatActivity() {
         binding.btnStitchEdit.setOnClickListener { exportStitched(openInPreview = true) }
         binding.btnStitchSave.setOnClickListener { exportStitched(openInPreview = false) }
 
-        if (savedInstanceState == null) {
+        if (savedInstanceState != null) {
+            BundleCompat.getParcelableArrayList(savedInstanceState, STATE_SELECTED_URIS, Uri::class.java)
+                ?.let { restored ->
+                    selectedUris.clear()
+                    selectedUris.addAll(restored.take(MAX_PHOTOS))
+                }
+            thumbAdapter.notifyDataSetChanged()
+            rebuildPreview()
+        } else {
             launchPicker(false)
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putParcelableArrayList(STATE_SELECTED_URIS, selectedUris)
+    }
+
+    private fun scheduleDebouncedPreview() {
+        mainHandler.removeCallbacks(previewDebounceRunnable)
+        mainHandler.postDelayed(previewDebounceRunnable, PREVIEW_DEBOUNCE_MS)
     }
 
     private fun updateStripVisibility() {
@@ -159,9 +187,12 @@ class PhotoStitchActivity : AppCompatActivity() {
     }
 
     private fun rebuildPreview() {
+        mainHandler.removeCallbacks(previewDebounceRunnable)
+        val gen = ++previewGeneration
         updateStripVisibility()
         val uris = selectedUris.toList()
         if (uris.isEmpty()) {
+            binding.stitchProgress.visibility = View.GONE
             binding.stitchEmptyBox.visibility = View.VISIBLE
             binding.stitchPreviewImage.setImageDrawable(null)
             binding.btnStitchEdit.isEnabled = false
@@ -178,8 +209,13 @@ class PhotoStitchActivity : AppCompatActivity() {
         val corner = cornerPx
 
         ImageSaver.runOnSaveThread {
+            if (gen != previewGeneration) return@runOnSaveThread
             val bmp = renderStitched(uris, isVert, space, corner, bgColor, maxEdge = 900)
             runOnUiThread {
+                if (gen != previewGeneration || isDestroyed || isFinishing) {
+                    if (bmp != null && !bmp.isRecycled) bmp.recycle()
+                    return@runOnUiThread
+                }
                 binding.stitchProgress.visibility = View.GONE
                 val old = previewBitmap
                 previewBitmap = bmp
@@ -211,6 +247,10 @@ class PhotoStitchActivity : AppCompatActivity() {
         ImageSaver.runOnSaveThread {
             val fullBmp = renderStitched(uris, isVert, space, corner, bgColor, maxEdge = 1440)
             runOnUiThread {
+                if (isDestroyed || isFinishing) {
+                    if (fullBmp != null && !fullBmp.isRecycled) fullBmp.recycle()
+                    return@runOnUiThread
+                }
                 binding.stitchProgress.visibility = View.GONE
                 if (fullBmp == null) {
                     busy = false
@@ -354,6 +394,7 @@ class PhotoStitchActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(previewDebounceRunnable)
         binding.stitchPreviewImage.setImageDrawable(null)
         previewBitmap?.let { if (!it.isRecycled) it.recycle() }
         previewBitmap = null
@@ -392,5 +433,7 @@ class PhotoStitchActivity : AppCompatActivity() {
 
     companion object {
         private const val MAX_PHOTOS = 12
+        private const val PREVIEW_DEBOUNCE_MS = 90L
+        private const val STATE_SELECTED_URIS = "selected_uris"
     }
 }

@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
@@ -15,19 +16,25 @@ import android.os.Looper
 import android.provider.Settings
 import android.service.quicksettings.TileService
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.appcompat.widget.TooltipCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.os.LocaleListCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import dev.cplusdroid.screenshot.databinding.ActivityMainBinding
 import rikka.shizuku.Shizuku
 
@@ -92,6 +99,8 @@ class MainActivity : AppCompatActivity() {
 
         setupQuickActions()
         setupSettingsControls()
+        TooltipCompat.setTooltipText(binding.toolbarHistoryBtn, getString(R.string.history_title))
+        TooltipCompat.setTooltipText(binding.toolbarLanguageBtn, getString(R.string.language_title))
         CaptureBackendManager.addStatusListener(backendStatusListener)
         maybeRequestNotificationPermission()
     }
@@ -265,6 +274,29 @@ class MainActivity : AppCompatActivity() {
             requestTileRefresh()
         }
 
+        binding.trimBarsRow.setOnClickListener { binding.trimBarsSwitch.toggle() }
+        binding.autoFinishRow.setOnClickListener { binding.autoFinishSwitch.toggle() }
+        binding.previewRow.setOnClickListener { binding.previewSwitch.toggle() }
+        binding.assistRow.setOnClickListener { binding.assistSwitch.toggle() }
+        binding.diagnosticsRow.setOnClickListener { binding.diagnosticsSwitch.toggle() }
+
+        binding.statusChipA11y.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        binding.statusChipShizuku.setOnClickListener {
+            maybePrepareShizuku(interactive = true)
+        }
+        binding.statusChipRoot.setOnClickListener {
+            probeRootAsync(showToastOnFail = true)
+        }
+        binding.statusChipOverlay.setOnClickListener {
+            when {
+                ShizukuCaptureBackend.hasPermission() -> grantOverlayOrOpenSettings(ShizukuCaptureBackend)
+                AppPrefs.isRootAuthorized(this) -> grantOverlayOrOpenSettings(RootCaptureBackend)
+                else -> openOverlaySettings()
+            }
+        }
+
         binding.tileTapToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (!isChecked || suppressTileTapListener) return@addOnButtonCheckedListener
             val action = when (checkedId) {
@@ -378,23 +410,35 @@ class MainActivity : AppCompatActivity() {
 
     private fun showSaveDirDialog() {
         val density = resources.displayMetrics.density
-        val pad = (16 * density).toInt()
-        val input = android.widget.EditText(this).apply {
+        val editText = TextInputEditText(this).apply {
             setText(AppPrefs.getSaveSubdir(this@MainActivity))
+            setSelection(text?.length ?: 0)
             hint = "Screenshots"
-            setPadding(pad, (12 * density).toInt(), pad, (12 * density).toInt())
+        }
+        val til = TextInputLayout(
+            this,
+            null,
+            com.google.android.material.R.attr.textInputOutlinedStyle
+        ).apply {
+            addView(editText)
+        }
+        val container = FrameLayout(this).apply {
+            val hPad = (20 * density).toInt()
+            val vPad = (8 * density).toInt()
+            setPadding(hPad, vPad, hPad, 0)
+            addView(til)
         }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.save_dir_title)
             .setMessage(R.string.save_dir_dialog_msg)
-            .setView(input)
+            .setView(container)
             .setNeutralButton(R.string.save_dir_reset) { _, _ ->
                 AppPrefs.setSaveSubdir(this, "Screenshots")
                 updateSaveDirLabel()
             }
             .setNegativeButton(R.string.region_cancel, null)
             .setPositiveButton(R.string.color_picker_apply) { _, _ ->
-                AppPrefs.setSaveSubdir(this, input.text.toString())
+                AppPrefs.setSaveSubdir(this, editText.text?.toString().orEmpty())
                 updateSaveDirLabel()
             }
             .show()
@@ -535,6 +579,10 @@ class MainActivity : AppCompatActivity() {
         )
 
         binding.statusCard.setCardBackgroundColor(containerColor)
+        binding.statusIconContainer.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(ColorUtils.setAlphaComponent(onContainerColor, 34))
+        }
         binding.statusIcon.setImageResource(
             if (ready) R.drawable.ic_status_ok else R.drawable.ic_status_warn
         )
@@ -606,21 +654,74 @@ class MainActivity : AppCompatActivity() {
         val onText = getString(R.string.backend_state_on)
         val offText = getString(R.string.backend_state_off)
         val noPermText = getString(R.string.backend_state_no_perm)
-        val a11yState = if (status.accessibilityConnected) onText else offText
-        val shizukuState = when {
-            status.shizukuPermissionGranted -> onText
-            status.shizukuBinderAlive -> noPermText
-            else -> offText
-        }
-        val rootState = if (status.rootAuthorized) onText else offText
-        val overlayState = if (status.overlayPermissionGranted) onText else offText
-        binding.backendStatusSummary.text = getString(
-            R.string.backend_status_summary_fmt,
-            a11yState,
-            shizukuState,
-            rootState,
-            overlayState
+        applyStatusChip(
+            chip = binding.statusChipA11y,
+            labelRes = R.string.backend_chip_a11y,
+            state = if (status.accessibilityConnected) ChipState.READY else ChipState.OFF,
+            stateLabel = if (status.accessibilityConnected) onText else offText
         )
+        val shizukuChipState = when {
+            status.shizukuPermissionGranted -> ChipState.READY
+            status.shizukuBinderAlive -> ChipState.PENDING
+            else -> ChipState.OFF
+        }
+        val shizukuStateLabel = when (shizukuChipState) {
+            ChipState.READY -> onText
+            ChipState.PENDING -> noPermText
+            ChipState.OFF -> offText
+        }
+        applyStatusChip(
+            chip = binding.statusChipShizuku,
+            labelRes = R.string.backend_chip_shizuku,
+            state = shizukuChipState,
+            stateLabel = shizukuStateLabel
+        )
+        applyStatusChip(
+            chip = binding.statusChipRoot,
+            labelRes = R.string.backend_chip_root,
+            state = if (status.rootAuthorized) ChipState.READY else ChipState.OFF,
+            stateLabel = if (status.rootAuthorized) onText else offText
+        )
+        applyStatusChip(
+            chip = binding.statusChipOverlay,
+            labelRes = R.string.backend_chip_overlay,
+            state = if (status.overlayPermissionGranted) ChipState.READY else ChipState.OFF,
+            stateLabel = if (status.overlayPermissionGranted) onText else offText
+        )
+    }
+
+    private enum class ChipState { READY, PENDING, OFF }
+
+    private fun applyStatusChip(
+        chip: TextView,
+        labelRes: Int,
+        state: ChipState,
+        stateLabel: String
+    ) {
+        val (bgAttr, fgAttr, prefix) = when (state) {
+            ChipState.READY -> Triple(
+                com.google.android.material.R.attr.colorPrimaryContainer,
+                com.google.android.material.R.attr.colorOnPrimaryContainer,
+                "● "
+            )
+            ChipState.PENDING -> Triple(
+                com.google.android.material.R.attr.colorTertiaryContainer,
+                com.google.android.material.R.attr.colorOnTertiaryContainer,
+                "◐ "
+            )
+            ChipState.OFF -> Triple(
+                com.google.android.material.R.attr.colorSurfaceContainerHighest,
+                com.google.android.material.R.attr.colorOnSurfaceVariant,
+                "○ "
+            )
+        }
+        val bg = MaterialColors.getColor(chip, bgAttr)
+        val fg = MaterialColors.getColor(chip, fgAttr)
+        val label = getString(labelRes)
+        chip.backgroundTintList = ColorStateList.valueOf(bg)
+        chip.setTextColor(fg)
+        chip.text = "$prefix$label"
+        chip.contentDescription = "$label: $stateLabel"
     }
 
     private fun onEnableActionClicked() {

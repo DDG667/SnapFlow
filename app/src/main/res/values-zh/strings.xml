@@ -71,7 +71,7 @@
     <string name="share_diagnostics">分享诊断日志</string>
 
     <string name="usage_subtitle">使用说明</string>
-    <string name="usage">1. 将「截屏」和「局部截图」磁贴添加到控制中心（单击主磁贴默认全屏截图，长按任意磁贴弹出长截图 / 全屏 / 局部选择浮窗），或使用上方快速入口。\n2. 滚动长截图过程中可上下拖动悬浮控制条停靠顶部或底部；自动模式下触摸屏幕任意位置即可立即接管为手动。\n3. 编辑页支持四边裁切、画笔/框选马赛克及程度粗细调节、「标注」合一的画笔/方框与 RGB 取色盘；未编辑时点「分页保存」可进入逐页编辑后再全部保存。\n4. 支持 PNG / WebP / JPEG 导出，通知栏可直接分享、复制或删除。</string>
+    <string name="usage">1. 在上方选择截图后端（自动、无障碍、Shizuku 或 Root），并将「截屏」和「局部截图」磁贴添加到控制中心（可自定义主磁贴单击默认动作，长按始终打开完整菜单）。\n2. 滚动长截图过程中可上下拖动悬浮控制条停靠顶部或底部；自动模式下触摸屏幕任意位置即可立即接管为手动。\n3. 编辑页支持四边裁切、画笔/框选马赛克、画笔/箭头/形状/序号/文字/聚光灯标注及套壳美化；未编辑时点「分页保存」可逐页编辑后再保存。\n4. 支持 PNG / WebP / JPEG 导出，通知栏可直接分享、复制或删除。</string>
 
     <string name="capturing">正在截图…</string>
     <string name="capture_failed">截图失败：无法读取画面</string>
@@ -272,4 +272,12 @@
     <string name="shizuku_not_running">Shizuku 服务尚未启动</string>
     <string name="root_grant_success">已获取 Root 权限</string>
     <string name="root_grant_failed">未获取到 Root 权限或设备未 Root</string>
+
+    <string name="discard_confirm_title">放弃修改？</string>
+    <string name="discard_confirm_msg">未保存的裁切或标注将会丢失。</string>
+    <string name="backend_chip_a11y">无障碍</string>
+    <string name="backend_chip_shizuku">Shizuku</string>
+    <string name="backend_chip_root">Root</string>
+    <string name="backend_chip_overlay">悬浮窗</string>
+    <string name="stitch_px_fmt">%1$d px</string>
 </resources>

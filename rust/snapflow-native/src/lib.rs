@@ -1,4 +1,5 @@
 pub mod engine;
+pub mod pixels;
 
 use jni::objects::{JByteArray, JClass, JDoubleArray, JIntArray, JObject, ReleaseMode};
 use jni::sys::{jboolean, jint, JNI_FALSE, JNI_TRUE};
@@ -47,7 +48,7 @@ mod android_bitmap {
         pub unsafe fn lock(
             env: *mut JNIEnv,
             bitmap: jobject,
-        ) -> Option<(Self, AndroidBitmapInfo, *const u8)> {
+        ) -> Option<(Self, AndroidBitmapInfo, *mut u8)> {
             let mut info = AndroidBitmapInfo::default();
             if AndroidBitmap_getInfo(env, bitmap, &mut info) != ANDROID_BITMAP_RESULT_SUCCESS {
                 return None;
@@ -67,7 +68,7 @@ mod android_bitmap {
             Some((
                 Self { env, bitmap },
                 info,
-                ptr as *const u8,
+                ptr as *mut u8,
             ))
         }
     }
@@ -225,7 +226,7 @@ pub extern "system" fn Java_dev_cplusdroid_screenshot_NativeStitchBridge_nativeE
             return JNI_FALSE;
         };
 
-        let pixels = unsafe { core::slice::from_raw_parts(ptr, pixel_bytes) };
+        let pixels = unsafe { core::slice::from_raw_parts(ptr as *const u8, pixel_bytes) };
         let mut rgb_buf = vec![0u8; rgb_len];
         let mut energy_buf = vec![0i32; height];
 
@@ -253,6 +254,146 @@ pub extern "system" fn Java_dev_cplusdroid_screenshot_NativeStitchBridge_nativeE
     #[cfg(not(target_os = "android"))]
     {
         let _ = (&env, &bitmap, &out_rgb, &out_energy);
+        JNI_FALSE
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_cplusdroid_screenshot_NativeStitchBridge_nativeCopyRgbaChunk<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    bitmap: JObject<'local>,
+    src: JByteArray<'local>,
+    src_offset: jint,
+    length: jint,
+    dst_pixel_byte_offset: jint,
+) -> jboolean {
+    if bitmap.is_null() || src_offset < 0 || length < 0 || dst_pixel_byte_offset < 0 {
+        return JNI_FALSE;
+    }
+
+    #[cfg(target_os = "android")]
+    {
+        let raw_env = env.get_raw();
+        let raw_bmp = bitmap.as_raw();
+        let Some((_guard, info, ptr)) =
+            (unsafe { android_bitmap::BitmapLockGuard::lock(raw_env, raw_bmp) })
+        else {
+            return JNI_FALSE;
+        };
+
+        let width = info.width as usize;
+        let height = info.height as usize;
+        let stride = info.stride as usize;
+        let Some(min_row) = width.checked_mul(4) else {
+            return JNI_FALSE;
+        };
+        if stride < min_row {
+            return JNI_FALSE;
+        }
+        let Some(dst_len) = (height - 1).checked_mul(stride).and_then(|v| v.checked_add(min_row))
+        else {
+            return JNI_FALSE;
+        };
+
+        let src_el = unsafe {
+            let Ok(el) = env.get_array_elements(&src, ReleaseMode::NoCopyBack) else {
+                return JNI_FALSE;
+            };
+            el
+        };
+        let src_all =
+            unsafe { core::slice::from_raw_parts(src_el.as_ptr() as *const u8, src_el.len()) };
+        let start = src_offset as usize;
+        let len = length as usize;
+        let Some(end) = start.checked_add(len) else {
+            return JNI_FALSE;
+        };
+        if end > src_all.len() {
+            return JNI_FALSE;
+        }
+
+        let dst = unsafe { core::slice::from_raw_parts_mut(ptr, dst_len) };
+        if crate::pixels::copy_rgba_chunk_to_strided(
+            &src_all[start..end],
+            dst,
+            width,
+            height,
+            stride,
+            dst_pixel_byte_offset as usize,
+        ) {
+            JNI_TRUE
+        } else {
+            JNI_FALSE
+        }
+    }
+
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (&mut env, &bitmap, &src, src_offset, length, dst_pixel_byte_offset);
+        JNI_FALSE
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_cplusdroid_screenshot_NativeStitchBridge_nativeExtractLuminance<
+    'local,
+>(
+    env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    bitmap: JObject<'local>,
+    out_luma: JByteArray<'local>,
+) -> jboolean {
+    if bitmap.is_null() {
+        return JNI_FALSE;
+    }
+
+    #[cfg(target_os = "android")]
+    {
+        let raw_env = env.get_raw();
+        let raw_bmp = bitmap.as_raw();
+        let Some((_guard, info, ptr)) =
+            (unsafe { android_bitmap::BitmapLockGuard::lock(raw_env, raw_bmp) })
+        else {
+            return JNI_FALSE;
+        };
+
+        let width = info.width as usize;
+        let height = info.height as usize;
+        let stride = info.stride as usize;
+        let Some(min_row) = width.checked_mul(4) else {
+            return JNI_FALSE;
+        };
+        if stride < min_row {
+            return JNI_FALSE;
+        }
+        let Some(pixel_bytes) =
+            (height - 1).checked_mul(stride).and_then(|v| v.checked_add(min_row))
+        else {
+            return JNI_FALSE;
+        };
+        let Some(luma_len) = width.checked_mul(height) else {
+            return JNI_FALSE;
+        };
+
+        let pixels = unsafe { core::slice::from_raw_parts(ptr as *const u8, pixel_bytes) };
+        let mut luma = vec![0u8; luma_len];
+        if !crate::pixels::extract_luma_from_rgba(pixels, width, height, stride, &mut luma) {
+            return JNI_FALSE;
+        }
+        let luma_i8 =
+            unsafe { core::slice::from_raw_parts(luma.as_ptr() as *const i8, luma.len()) };
+        if env.set_byte_array_region(&out_luma, 0, luma_i8).is_err() {
+            return JNI_FALSE;
+        }
+        JNI_TRUE
+    }
+
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (&env, &bitmap, &out_luma);
         JNI_FALSE
     }
 }

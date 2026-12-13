@@ -13,7 +13,9 @@ import java.io.BufferedWriter
 import java.io.ByteArrayOutputStream
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import kotlin.math.roundToLong
 
 /**
@@ -31,6 +33,9 @@ object RootCaptureBackend : CaptureBackend {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val helperLock = Any()
+    private val watchdogExecutor = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "root-watchdog").apply { isDaemon = true }
+    }
 
     private var helperProcess: Process? = null
     private var helperWriter: BufferedWriter? = null
@@ -84,22 +89,34 @@ object RootCaptureBackend : CaptureBackend {
 
     override fun takeScreenshot(context: Context, onResult: (Bitmap?) -> Unit) {
         CaptureBackendManager.ioExecutor.execute {
+            var proc: Process? = null
+            var watchdog: java.util.concurrent.ScheduledFuture<*>? = null
             val bmp = try {
-                val proc = ProcessBuilder("su", "-c", "/system/bin/screencap")
+                val p = ProcessBuilder("su", "-c", "/system/bin/screencap")
                     .redirectErrorStream(false)
                     .start()
-                val decoded = proc.inputStream.use { ScreencapDecoder.decodeRawOrPng(it) }
-                val ok = proc.waitFor(5, TimeUnit.SECONDS) && proc.exitValue() == 0
-                if (!proc.isAlive && ok) {
+                proc = p
+                watchdog = watchdogExecutor.schedule({
+                    if (p.isAlive) {
+                        Log.w(TAG, "Root screencap timed out; destroying process")
+                        p.destroyForcibly()
+                    }
+                }, 6, TimeUnit.SECONDS)
+                val decoded = p.inputStream.use { ScreencapDecoder.decodeRawOrPng(it) }
+                val ok = p.waitFor(5, TimeUnit.SECONDS) && p.exitValue() == 0
+                if (!p.isAlive && ok) {
                     decoded
                 } else {
-                    if (proc.isAlive) proc.destroyForcibly()
+                    if (p.isAlive) p.destroyForcibly()
                     decoded?.recycle()
                     null
                 }
             } catch (t: Throwable) {
                 Log.w(TAG, "Root screencap failed", t)
                 null
+            } finally {
+                watchdog?.cancel(false)
+                proc?.let { if (it.isAlive) it.destroyForcibly() }
             }
             mainHandler.post { onResult(bmp) }
         }
@@ -188,8 +205,9 @@ object RootCaptureBackend : CaptureBackend {
         }
         destroySwipeHelperLocked()
         return try {
-            val apkPath = context.applicationInfo.sourceDir
-            val cmd = "CLASSPATH='$apkPath' /system/bin/app_process /system/bin dev.cplusdroid.screenshot.PrivilegedRootMain"
+            val escapedApkPath = context.applicationInfo.sourceDir.replace("'", "'\\''")
+            val cmd = "CLASSPATH='$escapedApkPath' /system/bin/app_process /system/bin " +
+                "dev.cplusdroid.screenshot.PrivilegedRootMain 2>/dev/null"
             val proc = ProcessBuilder("su", "-c", cmd).start()
             val writer = BufferedWriter(OutputStreamWriter(proc.outputStream, Charsets.UTF_8))
             val reader = BufferedReader(InputStreamReader(proc.inputStream, Charsets.UTF_8))

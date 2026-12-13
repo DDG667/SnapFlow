@@ -71,7 +71,7 @@
     <string name="share_diagnostics">Share last log</string>
 
     <string name="usage_subtitle">How to use</string>
-    <string name="usage">1. Add the Screenshot &amp; Region tiles to Quick Settings (tap the main tile for a full shot, or long-press any tile for Scroll / Full / Region), or trigger captures above.\n2. Drag the floating control bar top or bottom during scroll capture if it covers buttons; in Auto mode, touch anywhere on screen to take over immediately.\n3. Crop any side (top, bottom, left, right), apply Brush or Box mosaic, annotate with Pen or Box (preset &amp; RGB wheel colors + width), or tap Split when unedited to edit each page before saving.\n4. Save as PNG, WebP, or JPEG, or Share / Copy / Delete directly from the notification.</string>
+    <string name="usage">1. Choose your preferred backend (Auto, Accessibility, Shizuku, or Root) and add the Screenshot &amp; Region tiles to Quick Settings (customize the main tile\'s single-tap action below, or long-press for full menu).\n2. Drag the floating control bar top or bottom during scroll capture if it covers buttons; in Auto mode, touch anywhere on screen to take over immediately.\n3. Crop any side (top, bottom, left, right), apply Brush or Box mosaic, annotate with Pen, Arrow, Shape, Step, Text, or Spotlight (preset &amp; RGB wheel colors + width), or tap Split when unedited to edit each page before saving.\n4. Save as PNG, WebP, or JPEG, or Share / Copy / Delete directly from the notification.</string>
 
     <string name="capturing">Capturing screenshot…</string>
     <string name="capture_failed">Capture failed</string>
@@ -272,4 +272,12 @@
     <string name="shizuku_not_running">Shizuku service is not running</string>
     <string name="root_grant_success">Root permission granted</string>
     <string name="root_grant_failed">Root authorization failed or unavailable</string>
+
+    <string name="discard_confirm_title">Discard edits?</string>
+    <string name="discard_confirm_msg">Unsaved annotations or crops will be lost.</string>
+    <string name="backend_chip_a11y">A11y</string>
+    <string name="backend_chip_shizuku">Shizuku</string>
+    <string name="backend_chip_root">Root</string>
+    <string name="backend_chip_overlay">Overlay</string>
+    <string name="stitch_px_fmt">%1$d px</string>
 </resources>

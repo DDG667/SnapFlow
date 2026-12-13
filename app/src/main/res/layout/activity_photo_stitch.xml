@@ -12,7 +12,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:minHeight="?attr/actionBarSize"
-        app:navigationIcon="@drawable/ic_undo"
+        app:navigationIcon="@drawable/ic_arrow_back"
         app:title="@string/stitch_title" />
 
     <LinearLayout
@@ -96,8 +96,9 @@
             android:orientation="horizontal">
 
             <TextView
-                android:layout_width="48dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minWidth="32dp"
                 android:text="@string/stitch_spacing"
                 android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
                 android:textColor="?attr/colorOnSurfaceVariant" />
@@ -114,9 +115,19 @@
                 app:labelBehavior="gone" />
 
             <TextView
-                android:layout_width="48dp"
+                android:id="@+id/stitchSpacingValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:minWidth="36dp"
+                android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
+            <TextView
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
+                android:minWidth="32dp"
                 android:text="@string/stitch_corner"
                 android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
                 android:textColor="?attr/colorOnSurfaceVariant" />
@@ -131,6 +142,15 @@
                 android:valueFrom="0"
                 android:valueTo="32"
                 app:labelBehavior="gone" />
+
+            <TextView
+                android:id="@+id/stitchCornerValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:minWidth="36dp"
+                android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
+                android:textColor="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
 
         <androidx.recyclerview.widget.RecyclerView

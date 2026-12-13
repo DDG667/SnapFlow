@@ -230,23 +230,32 @@ class RegionSelectionView @JvmOverloads constructor(
         if (showLoupe) {
             drawMagnifierLoupe(canvas, bmp)
         }
+        updateGestureExclusion()
+    }
 
+    private fun updateGestureExclusion() {
         val exclHalfW = (32f * density).roundToInt()
         val exclHalfH = (80f * density).roundToInt()
         val cy = selRect.centerY().roundToInt().coerceIn(0, height)
-        leftExclRect.set(
-            max(0, selRect.left.roundToInt() - exclHalfW),
-            max(0, cy - exclHalfH),
-            min(width, selRect.left.roundToInt() + exclHalfW),
-            min(height, cy + exclHalfH)
-        )
-        rightExclRect.set(
-            max(0, selRect.right.roundToInt() - exclHalfW),
-            max(0, cy - exclHalfH),
-            min(width, selRect.right.roundToInt() + exclHalfW),
-            min(height, cy + exclHalfH)
-        )
-        ViewCompat.setSystemGestureExclusionRects(this, exclusionRects)
+        val lxL = max(0, selRect.left.roundToInt() - exclHalfW)
+        val nyT = max(0, cy - exclHalfH)
+        val lxR = min(width, selRect.left.roundToInt() + exclHalfW)
+        val nyB = min(height, cy + exclHalfH)
+        val rxL = max(0, selRect.right.roundToInt() - exclHalfW)
+        val rxR = min(width, selRect.right.roundToInt() + exclHalfW)
+        if (leftExclRect.left == lxL && leftExclRect.top == nyT &&
+            leftExclRect.right == lxR && leftExclRect.bottom == nyB &&
+            rightExclRect.left == rxL && rightExclRect.right == rxR
+        ) {
+            return
+        }
+        leftExclRect.set(lxL, nyT, lxR, nyB)
+        rightExclRect.set(rxL, nyT, rxR, nyB)
+        post {
+            if (isAttachedToWindow) {
+                ViewCompat.setSystemGestureExclusionRects(this, exclusionRects)
+            }
+        }
     }
 
     private fun drawCornerBrackets(canvas: Canvas) {

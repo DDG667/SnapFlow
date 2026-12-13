@@ -3,6 +3,8 @@ package dev.cplusdroid.screenshot
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.LayoutInflater
@@ -11,6 +13,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -28,10 +31,13 @@ import dev.cplusdroid.screenshot.databinding.ActivityHistoryBinding
 class HistoryActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityHistoryBinding
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val items = ArrayList<RecentCapturesStore.RecentItem>()
     private val selectedUris = LinkedHashSet<Uri>()
     private var activePrefix: String? = null
     private var searchQuery = ""
+    private var reloadGeneration = 0
+    private val searchDebounceRunnable = Runnable { reload() }
     private lateinit var adapter: HistoryAdapter
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -79,12 +85,31 @@ class HistoryActivity : AppCompatActivity() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
                 searchQuery = s?.toString().orEmpty()
-                reload()
+                mainHandler.removeCallbacks(searchDebounceRunnable)
+                mainHandler.postDelayed(searchDebounceRunnable, SEARCH_DEBOUNCE_MS)
+            }
+        })
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (selectedUris.isNotEmpty()) {
+                    selectedUris.clear()
+                    updateSelectionUi()
+                    adapter.notifyDataSetChanged()
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
             }
         })
 
         binding.btnHistoryShare.setOnClickListener { shareSelected() }
         binding.btnHistoryDelete.setOnClickListener { confirmDeleteSelected() }
+    }
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacks(searchDebounceRunnable)
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -93,6 +118,8 @@ class HistoryActivity : AppCompatActivity() {
     }
 
     private fun reload() {
+        mainHandler.removeCallbacks(searchDebounceRunnable)
+        val gen = ++reloadGeneration
         RecentCapturesStore.loadAllAsync(
             context = this,
             filterPrefix = activePrefix,
@@ -100,7 +127,7 @@ class HistoryActivity : AppCompatActivity() {
             limit = 120,
             loadThumbnails = false
         ) { loaded ->
-            if (isDestroyed || isFinishing) return@loadAllAsync
+            if (gen != reloadGeneration || isDestroyed || isFinishing) return@loadAllAsync
             items.clear()
             items.addAll(loaded)
             val validSet = loaded.map { it.uri }.toHashSet()
@@ -109,6 +136,10 @@ class HistoryActivity : AppCompatActivity() {
             updateSelectionUi()
             adapter.notifyDataSetChanged()
         }
+    }
+
+    companion object {
+        private const val SEARCH_DEBOUNCE_MS = 180L
     }
 
     private fun updateSelectionUi() {

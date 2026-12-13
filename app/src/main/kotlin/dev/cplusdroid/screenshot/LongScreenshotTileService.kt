@@ -19,16 +19,20 @@ class LongScreenshotTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        val service = ScrollCaptureService.instance
-        if (service == null) {
+        if (!CaptureBackendManager.isAnyBackendReady(this)) {
             launchAndCollapse(MainActivity::class.java, null)
             return
         }
-        if (service.isCapturing) {
-            service.requestStop()
+        if (CaptureEngine.isCapturing) {
+            CaptureEngine.requestStop()
             return
         }
-        launchAndCollapse(CaptureActivity::class.java, CaptureAction.FULL)
+        when (AppPrefs.getTileTapAction(this)) {
+            AppPrefs.TileTapAction.FULL -> launchAndCollapse(CaptureActivity::class.java, CaptureAction.FULL)
+            AppPrefs.TileTapAction.SCROLL -> launchAndCollapse(CaptureActivity::class.java, CaptureAction.SCROLL)
+            AppPrefs.TileTapAction.REGION -> launchAndCollapse(CaptureActivity::class.java, CaptureAction.REGION)
+            AppPrefs.TileTapAction.CHOOSER -> launchAndCollapse(CaptureChooserActivity::class.java, null)
+        }
     }
 
     private fun launchAndCollapse(target: Class<*>, action: CaptureAction?) {
@@ -52,9 +56,19 @@ class LongScreenshotTileService : TileService() {
 
     private fun updateTile() {
         qsTile?.apply {
-            state = if (ScrollCaptureService.isRunning) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            state = if (CaptureBackendManager.isAnyBackendReady(this@LongScreenshotTileService)) {
+                Tile.STATE_ACTIVE
+            } else {
+                Tile.STATE_INACTIVE
+            }
             label = getString(R.string.tile_label)
-            subtitle = getString(R.string.tile_subtitle_main)
+            val subtitleRes = when (AppPrefs.getTileTapAction(this@LongScreenshotTileService)) {
+                AppPrefs.TileTapAction.FULL -> R.string.tile_subtitle_main_full
+                AppPrefs.TileTapAction.SCROLL -> R.string.tile_subtitle_main_scroll
+                AppPrefs.TileTapAction.REGION -> R.string.tile_subtitle_main_region
+                AppPrefs.TileTapAction.CHOOSER -> R.string.tile_subtitle_main_chooser
+            }
+            subtitle = getString(subtitleRes)
             updateTile()
         }
     }

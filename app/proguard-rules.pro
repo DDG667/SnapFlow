@@ -23,5 +23,13 @@
     public static *** inflate(android.view.LayoutInflater);
 }
 -keep class dev.cplusdroid.screenshot.NativeStitchBridge { *; }
+-keep class dev.cplusdroid.screenshot.PrivilegedCaptureUserService { *; }
+-keep class dev.cplusdroid.screenshot.PrivilegedRootMain {
+    public static void main(java.lang.String[]);
+}
+-keep class dev.cplusdroid.screenshot.TouchInjector { *; }
+-keep class dev.cplusdroid.screenshot.IPrivilegedCapture** { *; }
+-keep class rikka.shizuku.** { *; }
+-dontwarn rikka.shizuku.**
 -dontwarn com.google.zxing.**
 -dontwarn javax.annotation.**

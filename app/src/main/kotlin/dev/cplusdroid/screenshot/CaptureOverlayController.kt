@@ -24,7 +24,8 @@ import kotlin.math.roundToInt
 
 /**
  * Manages the draggable floating Material 3 Monet control pill displayed via
- * [WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY]. Supports docking to
+ * [WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY] or
+ * [WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY]. Supports docking to
  * the top or bottom edge, haptic feedback, and a subtle capacity progress bar.
  */
 class CaptureOverlayController(private val serviceContext: Context) {
@@ -50,6 +51,7 @@ class CaptureOverlayController(private val serviceContext: Context) {
 
     @SuppressLint("ClickableViewAccessibility")
     fun show(
+        overlayWindowType: Int = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         screenWidthPx: Int,
         screenHeightPx: Int,
         topMarginPx: Int,
@@ -105,7 +107,7 @@ class CaptureOverlayController(private val serviceContext: Context) {
         val params = WindowManager.LayoutParams(
             barWidth,
             barHeightPx,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            overlayWindowType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or

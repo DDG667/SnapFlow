@@ -26,7 +26,12 @@ class CountdownOverlayController(private val serviceContext: Context) {
     private var badgeView: TextView? = null
     private var tickRunnable: Runnable? = null
 
-    fun start(seconds: Int, topMarginPx: Int, onFinished: () -> Unit) {
+    fun start(
+        seconds: Int,
+        topMarginPx: Int,
+        overlayWindowType: Int = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        onFinished: () -> Unit
+    ) {
         cancel()
         if (seconds <= 0) {
             onFinished()
@@ -66,7 +71,7 @@ class CountdownOverlayController(private val serviceContext: Context) {
         val params = WindowManager.LayoutParams(
             sizePx,
             sizePx,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            overlayWindowType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,

@@ -25,36 +25,34 @@ object CaptureRunner {
             start(context, action)
             return
         }
-        val service = ScrollCaptureService.instance
-        if (service == null) {
+        if (!CaptureBackendManager.isAnyBackendReady(context)) {
             Toast.makeText(context, R.string.status_off, Toast.LENGTH_LONG).show()
             return
         }
-        if (service.isCapturing) return
+        if (CaptureEngine.isCapturing) return
         val appContext = context.applicationContext
-        service.startDelayedCapture(delaySeconds) {
+        CaptureEngine.startDelayedCapture(appContext, delaySeconds) {
             start(appContext, action)
         }
     }
 
     fun start(context: Context, action: CaptureAction = CaptureAction.SCROLL) {
-        val service = ScrollCaptureService.instance
-        if (service == null) {
+        if (!CaptureBackendManager.isAnyBackendReady(context)) {
             Toast.makeText(context, R.string.status_off, Toast.LENGTH_LONG).show()
             return
         }
-        if (service.isCapturing) return
+        if (CaptureEngine.isCapturing) return
 
         val appContext = context.applicationContext
         when (action) {
             CaptureAction.SCROLL -> {
                 val mode = if (AppPrefs.isAuto(appContext)) CaptureMode.AUTO else CaptureMode.MANUAL
-                service.capture(mode) { bitmap, cancelled ->
+                CaptureEngine.capture(appContext, mode) { bitmap, cancelled ->
                     handleBitmapResult(appContext, bitmap, cancelled, ImageSaver.PREFIX_LONG)
                 }
             }
             CaptureAction.REGION -> {
-                service.captureSingleFrame(waitForShade = true) { snapshot ->
+                CaptureEngine.captureSingleFrame(appContext, waitForShade = true) { snapshot ->
                     if (snapshot == null) {
                         Toast.makeText(appContext, R.string.capture_failed, Toast.LENGTH_LONG).show()
                         return@captureSingleFrame
@@ -71,7 +69,7 @@ object CaptureRunner {
                 }
             }
             CaptureAction.FULL -> {
-                service.captureSingleFrame(waitForShade = true) { snapshot ->
+                CaptureEngine.captureSingleFrame(appContext, waitForShade = true) { snapshot ->
                     if (snapshot == null) {
                         Toast.makeText(appContext, R.string.capture_failed, Toast.LENGTH_LONG).show()
                         return@captureSingleFrame

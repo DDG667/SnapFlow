@@ -52,7 +52,7 @@ class CaptureChooserActivity : AppCompatActivity() {
             // Consume clicks inside the card so tapping non-button space doesn't dismiss.
         }
 
-        val serviceReady = ScrollCaptureService.isRunning
+        val serviceReady = CaptureBackendManager.isAnyBackendReady(this)
         binding.chooserStatusWarn.visibility = if (serviceReady) View.GONE else View.VISIBLE
 
         val initialAuto = AppPrefs.isAuto(this)
@@ -98,7 +98,7 @@ class CaptureChooserActivity : AppCompatActivity() {
     private fun launchAction(action: CaptureAction) {
         if (launched) return
         val appContext = applicationContext
-        if (ScrollCaptureService.instance == null) {
+        if (!CaptureBackendManager.isAnyBackendReady(appContext)) {
             launched = true
             Toast.makeText(this, R.string.status_off, Toast.LENGTH_LONG).show()
             startActivity(

@@ -33,7 +33,7 @@ class ScrollTestActivity : AppCompatActivity() {
 
         binding.testToolbar.setNavigationOnClickListener { finish() }
         binding.testStartBtn.setOnClickListener {
-            if (ScrollCaptureService.instance == null) {
+            if (!CaptureBackendManager.isAnyBackendReady(this)) {
                 Toast.makeText(this, R.string.status_off, Toast.LENGTH_SHORT).show()
             } else {
                 CaptureRunner.start(this, CaptureAction.SCROLL)

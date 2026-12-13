@@ -1,20 +1,20 @@
 package dev.cplusdroid.screenshot
 
 import android.Manifest
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.service.quicksettings.TileService
 import android.view.View
-import android.view.accessibility.AccessibilityManager
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Toast
@@ -29,6 +29,7 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.cplusdroid.screenshot.databinding.ActivityMainBinding
+import rikka.shizuku.Shizuku
 
 /**
  * Material 3 Monet hub screen: quick capture actions (Scroll / Region / Full),
@@ -39,6 +40,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private val mainHandler = Handler(Looper.getMainLooper())
     private var suppressAssistListener = false
+    private var suppressBackendListener = false
+    private var suppressTileTapListener = false
+
+    private val backendStatusListener: () -> Unit = {
+        mainHandler.post {
+            if (!isDestroyed) {
+                updateStatus()
+                requestTileRefresh()
+            }
+        }
+    }
 
     private val notifPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -80,7 +92,13 @@ class MainActivity : AppCompatActivity() {
 
         setupQuickActions()
         setupSettingsControls()
+        CaptureBackendManager.addStatusListener(backendStatusListener)
         maybeRequestNotificationPermission()
+    }
+
+    override fun onDestroy() {
+        CaptureBackendManager.removeStatusListener(backendStatusListener)
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -105,7 +123,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupQuickActions() {
         binding.enableButton.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            onEnableActionClicked()
         }
 
         binding.btnQuickScroll.setOnClickListener {
@@ -228,6 +246,36 @@ class MainActivity : AppCompatActivity() {
             AppPrefs.setDiagnosticsEnabled(this, isChecked)
             updateDiagnosticsButton()
         }
+
+        binding.backendToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked || suppressBackendListener) return@addOnButtonCheckedListener
+            val mode = when (checkedId) {
+                R.id.backendA11y -> AppPrefs.CaptureBackendMode.ACCESSIBILITY
+                R.id.backendShizuku -> AppPrefs.CaptureBackendMode.SHIZUKU
+                R.id.backendRoot -> AppPrefs.CaptureBackendMode.ROOT
+                else -> AppPrefs.CaptureBackendMode.AUTO
+            }
+            AppPrefs.setBackendMode(this, mode)
+            when (mode) {
+                AppPrefs.CaptureBackendMode.SHIZUKU -> maybePrepareShizuku(interactive = true)
+                AppPrefs.CaptureBackendMode.ROOT -> probeRootAsync(showToastOnFail = true)
+                else -> Unit
+            }
+            updateStatus()
+            requestTileRefresh()
+        }
+
+        binding.tileTapToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked || suppressTileTapListener) return@addOnButtonCheckedListener
+            val action = when (checkedId) {
+                R.id.tileTapScroll -> AppPrefs.TileTapAction.SCROLL
+                R.id.tileTapRegion -> AppPrefs.TileTapAction.REGION
+                R.id.tileTapChooser -> AppPrefs.TileTapAction.CHOOSER
+                else -> AppPrefs.TileTapAction.FULL
+            }
+            AppPrefs.setTileTapAction(this, action)
+            requestTileRefresh()
+        }
     }
 
     private fun triggerBackgroundCapture(action: CaptureAction, delaySeconds: Int = 0) {
@@ -240,15 +288,25 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun checkServiceReady(): Boolean {
-        if (!isAccessibilityServiceEnabled()) {
-            Toast.makeText(this, R.string.status_off, Toast.LENGTH_SHORT).show()
-            return false
+        val status = CaptureBackendManager.describeStatus(this)
+        if (status.isReady) return true
+        val msg = when {
+            status.selectedMode == AppPrefs.CaptureBackendMode.ACCESSIBILITY &&
+                status.accessibilityServiceEnabled -> R.string.service_connecting
+            status.selectedMode == AppPrefs.CaptureBackendMode.SHIZUKU &&
+                !status.shizukuBinderAlive -> R.string.status_off_shizuku_not_running
+            status.selectedMode == AppPrefs.CaptureBackendMode.SHIZUKU &&
+                !status.shizukuPermissionGranted -> R.string.status_off_shizuku_perm
+            status.selectedMode == AppPrefs.CaptureBackendMode.ROOT &&
+                !status.rootAuthorized -> R.string.status_off_root
+            (status.shizukuPermissionGranted || status.rootAuthorized) &&
+                !status.overlayPermissionGranted -> R.string.status_off_overlay
+            status.selectedMode == AppPrefs.CaptureBackendMode.AUTO &&
+                status.accessibilityServiceEnabled -> R.string.service_connecting
+            else -> R.string.status_off
         }
-        if (ScrollCaptureService.instance == null) {
-            Toast.makeText(this, R.string.service_connecting, Toast.LENGTH_SHORT).show()
-            return false
-        }
-        return true
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        return false
     }
 
     override fun onResume() {
@@ -286,6 +344,27 @@ class MainActivity : AppCompatActivity() {
         updateQualityVisibility(format)
 
         binding.diagnosticsSwitch.isChecked = AppPrefs.isDiagnosticsEnabled(this)
+
+        suppressBackendListener = true
+        val backendId = when (AppPrefs.getBackendMode(this)) {
+            AppPrefs.CaptureBackendMode.ACCESSIBILITY -> R.id.backendA11y
+            AppPrefs.CaptureBackendMode.SHIZUKU -> R.id.backendShizuku
+            AppPrefs.CaptureBackendMode.ROOT -> R.id.backendRoot
+            AppPrefs.CaptureBackendMode.AUTO -> R.id.backendAuto
+        }
+        binding.backendToggle.check(backendId)
+        suppressBackendListener = false
+
+        suppressTileTapListener = true
+        val tileTapId = when (AppPrefs.getTileTapAction(this)) {
+            AppPrefs.TileTapAction.SCROLL -> R.id.tileTapScroll
+            AppPrefs.TileTapAction.REGION -> R.id.tileTapRegion
+            AppPrefs.TileTapAction.CHOOSER -> R.id.tileTapChooser
+            AppPrefs.TileTapAction.FULL -> R.id.tileTapFull
+        }
+        binding.tileTapToggle.check(tileTapId)
+        suppressTileTapListener = false
+
         updateDiagnosticsButton()
         updateSaveDirLabel()
         updateLanguageLabel()
@@ -441,27 +520,229 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateStatus() {
-        val enabled = isAccessibilityServiceEnabled()
+        val status = CaptureBackendManager.describeStatus(this)
+        val active = status.activeBackend
+        val ready = active != null
         val containerColor = MaterialColors.getColor(
             binding.statusCard,
-            if (enabled) com.google.android.material.R.attr.colorPrimaryContainer
+            if (ready) com.google.android.material.R.attr.colorPrimaryContainer
             else com.google.android.material.R.attr.colorErrorContainer
         )
         val onContainerColor = MaterialColors.getColor(
             binding.statusCard,
-            if (enabled) com.google.android.material.R.attr.colorOnPrimaryContainer
+            if (ready) com.google.android.material.R.attr.colorOnPrimaryContainer
             else com.google.android.material.R.attr.colorOnErrorContainer
         )
 
         binding.statusCard.setCardBackgroundColor(containerColor)
         binding.statusIcon.setImageResource(
-            if (enabled) R.drawable.ic_status_ok else R.drawable.ic_status_warn
+            if (ready) R.drawable.ic_status_ok else R.drawable.ic_status_warn
         )
         binding.statusIcon.imageTintList = ColorStateList.valueOf(onContainerColor)
-        binding.statusTitle.setText(if (enabled) R.string.status_on else R.string.status_off)
         binding.statusTitle.setTextColor(onContainerColor)
-        binding.statusDesc.setText(if (enabled) R.string.status_on_desc else R.string.status_off_desc)
         binding.statusDesc.setTextColor(onContainerColor)
+
+        if (active != null) {
+            when (active.kind) {
+                BackendKind.ACCESSIBILITY -> {
+                    binding.statusTitle.setText(R.string.status_on)
+                    binding.statusDesc.setText(R.string.status_on_desc)
+                }
+                BackendKind.SHIZUKU -> {
+                    val label = getString(R.string.backend_shizuku)
+                    binding.statusTitle.text = getString(R.string.status_on_backend_fmt, label)
+                    binding.statusDesc.text = getString(R.string.status_on_privileged_desc, label)
+                }
+                BackendKind.ROOT -> {
+                    val label = getString(R.string.backend_root)
+                    binding.statusTitle.text = getString(R.string.status_on_backend_fmt, label)
+                    binding.statusDesc.text = getString(R.string.status_on_privileged_desc, label)
+                }
+            }
+            binding.enableButton.setText(R.string.action_enable)
+        } else {
+            when {
+                status.selectedMode == AppPrefs.CaptureBackendMode.SHIZUKU -> {
+                    binding.statusTitle.setText(R.string.status_off_privileged_title)
+                    when {
+                        !status.shizukuBinderAlive -> {
+                            binding.statusDesc.setText(R.string.status_off_shizuku_not_running)
+                            binding.enableButton.setText(R.string.action_authorize)
+                        }
+                        !status.shizukuPermissionGranted -> {
+                            binding.statusDesc.setText(R.string.status_off_shizuku_perm)
+                            binding.enableButton.setText(R.string.action_authorize)
+                        }
+                        else -> {
+                            binding.statusDesc.setText(R.string.status_off_overlay)
+                            binding.enableButton.setText(R.string.action_grant_overlay)
+                        }
+                    }
+                }
+                status.selectedMode == AppPrefs.CaptureBackendMode.ROOT -> {
+                    binding.statusTitle.setText(R.string.status_off_privileged_title)
+                    if (!status.rootAuthorized) {
+                        binding.statusDesc.setText(R.string.status_off_root)
+                        binding.enableButton.setText(R.string.action_authorize)
+                    } else {
+                        binding.statusDesc.setText(R.string.status_off_overlay)
+                        binding.enableButton.setText(R.string.action_grant_overlay)
+                    }
+                }
+                (status.shizukuPermissionGranted || status.rootAuthorized) &&
+                    !status.overlayPermissionGranted -> {
+                    binding.statusTitle.setText(R.string.status_off_privileged_title)
+                    binding.statusDesc.setText(R.string.status_off_overlay)
+                    binding.enableButton.setText(R.string.action_grant_overlay)
+                }
+                else -> {
+                    binding.statusTitle.setText(R.string.status_off)
+                    binding.statusDesc.setText(R.string.status_off_desc)
+                    binding.enableButton.setText(R.string.action_enable)
+                }
+            }
+        }
+
+        val onText = getString(R.string.backend_state_on)
+        val offText = getString(R.string.backend_state_off)
+        val noPermText = getString(R.string.backend_state_no_perm)
+        val a11yState = if (status.accessibilityConnected) onText else offText
+        val shizukuState = when {
+            status.shizukuPermissionGranted -> onText
+            status.shizukuBinderAlive -> noPermText
+            else -> offText
+        }
+        val rootState = if (status.rootAuthorized) onText else offText
+        val overlayState = if (status.overlayPermissionGranted) onText else offText
+        binding.backendStatusSummary.text = getString(
+            R.string.backend_status_summary_fmt,
+            a11yState,
+            shizukuState,
+            rootState,
+            overlayState
+        )
+    }
+
+    private fun onEnableActionClicked() {
+        val status = CaptureBackendManager.describeStatus(this)
+        when (status.selectedMode) {
+            AppPrefs.CaptureBackendMode.SHIZUKU -> maybePrepareShizuku(interactive = true)
+            AppPrefs.CaptureBackendMode.ROOT -> {
+                if (!status.rootAuthorized) {
+                    probeRootAsync(showToastOnFail = true)
+                } else if (!status.overlayPermissionGranted) {
+                    grantOverlayOrOpenSettings(RootCaptureBackend)
+                } else {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }
+            }
+            AppPrefs.CaptureBackendMode.AUTO -> {
+                if (status.shizukuPermissionGranted && !status.overlayPermissionGranted) {
+                    grantOverlayOrOpenSettings(ShizukuCaptureBackend)
+                } else if (status.rootAuthorized && !status.overlayPermissionGranted) {
+                    grantOverlayOrOpenSettings(RootCaptureBackend)
+                } else if (!status.accessibilityServiceEnabled &&
+                    status.shizukuBinderAlive &&
+                    !status.shizukuPermissionGranted
+                ) {
+                    maybePrepareShizuku(interactive = true)
+                } else {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }
+            }
+            AppPrefs.CaptureBackendMode.ACCESSIBILITY -> {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+        }
+    }
+
+    private fun maybePrepareShizuku(interactive: Boolean) {
+        if (!ShizukuCaptureBackend.isBinderAlive()) {
+            if (interactive) {
+                Toast.makeText(this, R.string.shizuku_not_running, Toast.LENGTH_SHORT).show()
+                val launch = packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE)
+                if (launch != null) {
+                    try {
+                        startActivity(launch)
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+            return
+        }
+        if (!ShizukuCaptureBackend.hasPermission()) {
+            if (interactive && ShizukuCaptureBackend.canRequestPermission()) {
+                try {
+                    Shizuku.requestPermission(CaptureBackendManager.SHIZUKU_PERMISSION_REQUEST_CODE)
+                } catch (_: Throwable) {
+                }
+            }
+            return
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            grantOverlayOrOpenSettings(ShizukuCaptureBackend)
+        }
+    }
+
+    private fun probeRootAsync(showToastOnFail: Boolean) {
+        val app = applicationContext
+        CaptureBackendManager.ioExecutor.execute {
+            val granted = RootCaptureBackend.probeAndAuthorize(app)
+            mainHandler.post {
+                if (isDestroyed) return@post
+                if (granted) {
+                    Toast.makeText(this, R.string.root_grant_success, Toast.LENGTH_SHORT).show()
+                } else if (showToastOnFail) {
+                    Toast.makeText(this, R.string.root_grant_failed, Toast.LENGTH_SHORT).show()
+                }
+                updateStatus()
+                requestTileRefresh()
+            }
+        }
+    }
+
+    private fun grantOverlayOrOpenSettings(backend: CaptureBackend) {
+        val app = applicationContext
+        CaptureBackendManager.ioExecutor.execute {
+            val ok = backend.ensureOverlayPermission(app)
+            mainHandler.post {
+                if (isDestroyed) return@post
+                if (ok) {
+                    CaptureBackendManager.notifyStatusChanged()
+                    updateStatus()
+                    requestTileRefresh()
+                } else {
+                    openOverlaySettings()
+                }
+            }
+        }
+    }
+
+    private fun openOverlaySettings() {
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+            )
+        } catch (_: Throwable) {
+            Toast.makeText(this, R.string.status_off_overlay, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun requestTileRefresh() {
+        try {
+            TileService.requestListeningState(
+                this,
+                ComponentName(this, LongScreenshotTileService::class.java)
+            )
+            TileService.requestListeningState(
+                this,
+                ComponentName(this, RegionScreenshotTileService::class.java)
+            )
+        } catch (_: Throwable) {
+        }
     }
 
     private fun updateModeDescription(auto: Boolean) {
@@ -470,20 +751,10 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun isAccessibilityServiceEnabled(): Boolean {
-        val manager = getSystemService(AccessibilityManager::class.java) ?: return false
-        val component = ComponentName(this, ScrollCaptureService::class.java)
-        return manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-            .any { info ->
-                val serviceInfo = info.resolveInfo.serviceInfo
-                serviceInfo.packageName == component.packageName &&
-                    serviceInfo.name == component.className
-            }
-    }
-
     companion object {
         const val ACTION_SHORTCUT_SCROLL = "dev.cplusdroid.screenshot.ACTION_SCROLL"
         const val ACTION_SHORTCUT_REGION = "dev.cplusdroid.screenshot.ACTION_REGION"
         const val ACTION_SHORTCUT_FULL = "dev.cplusdroid.screenshot.ACTION_FULL"
+        private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
     }
 }

@@ -236,4 +236,40 @@
 
     <string name="accessibility_service_summary">截取滚动长图、局部区域与全屏截图</string>
     <string name="accessibility_service_description">仅在你主动触发截图时截取屏幕并辅助滚动，仅监听滚动事件以便你触摸屏幕时立即接管，不会读取或上传任何屏幕内容。</string>
+
+    <string name="tile_subtitle_main_full">单击全屏 · 长按更多</string>
+    <string name="tile_subtitle_main_scroll">单击长截 · 长按更多</string>
+    <string name="tile_subtitle_main_region">单击局部 · 长按更多</string>
+    <string name="tile_subtitle_main_chooser">单击菜单 · 长按更多</string>
+
+    <string name="tile_tap_action_label">通知栏磁贴单击行为</string>
+    <string name="tile_tap_action_desc">设置点击控制中心「截屏」磁贴一次时的默认动作（长按磁贴始终打开完整菜单）</string>
+    <string name="tile_tap_full">全屏</string>
+    <string name="tile_tap_scroll">长截</string>
+    <string name="tile_tap_region">局部</string>
+    <string name="tile_tap_chooser">菜单</string>
+
+    <string name="backend_title">运行权限后端</string>
+    <string name="backend_auto">自动</string>
+    <string name="backend_a11y">无障碍</string>
+    <string name="backend_shizuku">Shizuku</string>
+    <string name="backend_root">Root</string>
+
+    <string name="status_on_backend_fmt">就绪（%1$s）</string>
+    <string name="status_on_privileged_desc">无需开启无障碍，当前通过 %1$s 运行</string>
+    <string name="status_off_privileged_title">截图后端未就绪</string>
+    <string name="status_off_shizuku_not_running">请先启动 Shizuku 服务后再点击授权</string>
+    <string name="status_off_shizuku_perm">需要授予 Shizuku 权限以截取屏幕</string>
+    <string name="status_off_root">点击授权以获取 Root（su）截图与滚动权限</string>
+    <string name="status_off_overlay">需要悬浮窗权限以显示长截图控制条</string>
+
+    <string name="action_authorize">立即授权</string>
+    <string name="action_grant_overlay">悬浮窗</string>
+    <string name="backend_status_summary_fmt">无障碍：%1$s · Shizuku：%2$s · Root：%3$s · 悬浮窗：%4$s</string>
+    <string name="backend_state_on">已就绪</string>
+    <string name="backend_state_off">未开启</string>
+    <string name="backend_state_no_perm">待授权</string>
+    <string name="shizuku_not_running">Shizuku 服务尚未启动</string>
+    <string name="root_grant_success">已获取 Root 权限</string>
+    <string name="root_grant_failed">未获取到 Root 权限或设备未 Root</string>
 </resources>

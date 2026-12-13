@@ -28,6 +28,23 @@ object AppPrefs {
     private const val KEY_AUTO_FINISH_BOTTOM = "auto_finish_bottom"
     private const val KEY_SAVE_SUBDIR = "save_subdir"
     private const val KEY_DELAY_SECONDS = "delay_seconds"
+    private const val KEY_TILE_TAP_ACTION = "tile_tap_action"
+    private const val KEY_BACKEND_MODE = "capture_backend_mode"
+    private const val KEY_ROOT_AUTHORIZED = "root_authorized"
+
+    enum class TileTapAction {
+        FULL,
+        SCROLL,
+        REGION,
+        CHOOSER
+    }
+
+    enum class CaptureBackendMode {
+        AUTO,
+        ACCESSIBILITY,
+        SHIZUKU,
+        ROOT
+    }
 
     enum class ScrollSpeed(
         val glideMs: Long,
@@ -211,4 +228,31 @@ object AppPrefs {
         }
         prefs(context).edit().putInt(KEY_DELAY_SECONDS, valid).apply()
     }
+
+    fun getTileTapAction(context: Context): TileTapAction =
+        parseTileTapAction(prefs(context).getString(KEY_TILE_TAP_ACTION, null))
+
+    fun setTileTapAction(context: Context, action: TileTapAction) {
+        prefs(context).edit().putString(KEY_TILE_TAP_ACTION, action.name).apply()
+    }
+
+    fun getBackendMode(context: Context): CaptureBackendMode =
+        parseBackendMode(prefs(context).getString(KEY_BACKEND_MODE, null))
+
+    fun setBackendMode(context: Context, mode: CaptureBackendMode) {
+        prefs(context).edit().putString(KEY_BACKEND_MODE, mode.name).apply()
+    }
+
+    fun isRootAuthorized(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ROOT_AUTHORIZED, false)
+
+    fun setRootAuthorized(context: Context, authorized: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ROOT_AUTHORIZED, authorized).apply()
+    }
+
+    internal fun parseTileTapAction(raw: String?): TileTapAction =
+        TileTapAction.entries.firstOrNull { it.name == raw } ?: TileTapAction.FULL
+
+    internal fun parseBackendMode(raw: String?): CaptureBackendMode =
+        CaptureBackendMode.entries.firstOrNull { it.name == raw } ?: CaptureBackendMode.AUTO
 }

@@ -8,6 +8,7 @@ class ScrollCaptureApp : Application() {
     override fun onCreate() {
         super.onCreate()
         DynamicColors.applyToActivitiesIfAvailable(this)
+        CaptureBackendManager.init(this)
         pruneStaleCache()
     }
 

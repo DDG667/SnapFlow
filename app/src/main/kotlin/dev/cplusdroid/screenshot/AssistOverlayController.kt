@@ -25,6 +25,7 @@ class AssistOverlayController(private val serviceContext: Context) {
 
     fun show(
         bottomMarginPx: Int,
+        overlayWindowType: Int = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         onScroll: () -> Unit,
         onRegion: () -> Unit,
         onEdit: () -> Unit
@@ -55,7 +56,7 @@ class AssistOverlayController(private val serviceContext: Context) {
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            overlayWindowType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,

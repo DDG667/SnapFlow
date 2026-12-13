@@ -19,12 +19,11 @@ class RegionScreenshotTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        val service = ScrollCaptureService.instance
-        if (service == null) {
+        if (!CaptureBackendManager.isAnyBackendReady(this)) {
             launchAndCollapse(MainActivity::class.java, null)
             return
         }
-        if (service.isCapturing) return
+        if (CaptureEngine.isCapturing) return
         launchAndCollapse(CaptureActivity::class.java, CaptureAction.REGION)
     }
 
@@ -49,7 +48,11 @@ class RegionScreenshotTileService : TileService() {
 
     private fun updateTile() {
         qsTile?.apply {
-            state = if (ScrollCaptureService.isRunning) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            state = if (CaptureBackendManager.isAnyBackendReady(this@RegionScreenshotTileService)) {
+                Tile.STATE_ACTIVE
+            } else {
+                Tile.STATE_INACTIVE
+            }
             label = getString(R.string.tile_region_label)
             subtitle = getString(R.string.tile_subtitle_region)
             updateTile()

@@ -1,0 +1,4 @@
+* Add Shizuku & Root capture backends (scrolling, region, and full capture without Accessibility permission)
+* Add customizable Quick Settings main tile single-tap action (Full / Scroll / Region / Menu)
+* Add Rust zero-copy streaming screencap decoding and native luminance extraction for QR scanning
+* Harden editor rendering, async lifecycles, back-exit edit guard, and polish Material 3 UI & status chips

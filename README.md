@@ -7,7 +7,7 @@ English | [简体中文](README_ZH.md)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 ![Android 11+](https://img.shields.io/badge/Android-11%2B%20(API%2030%2B)-3DDC84.svg)
 
-A full-featured **Material 3 + Monet** screenshot suite for Android 11+ (API 30+) built around `AccessibilityService.takeScreenshot()` — delivering continuous pipelined scrolling capture, region capture, delayed capture, multi-photo collage stitching, 4-edge cropping, rich annotations, offline OCR & QR recognition, beautified gradient frames, and history management without `MediaProjection` consent dialogs.
+A full-featured **Material 3 + Monet** screenshot suite for Android 11+ (API 30+) powered by **Accessibility**, **Shizuku**, or **Root (`su`)** — delivering continuous pipelined scrolling capture, region capture, delayed capture, multi-photo collage stitching, 4-edge cropping, rich annotations, offline OCR & QR recognition, beautified gradient frames, and history management without `MediaProjection` consent dialogs.
 
 ## Screenshots
 
@@ -28,8 +28,10 @@ Grab the latest signed APK from [**GitHub Releases**](https://github.com/DDG667/
 
 ## Features
 
+- **Flexible Privilege Backends (`Auto` / `Accessibility` / `Shizuku` / `Root`)**:
+  - Run completely without Accessibility permission via **Shizuku** (`PrivilegedCaptureUserService` AIDL + zero-copy pipe `/system/bin/screencap`) or **Root** (`su` + `PrivilegedRootMain` `app_process`), with 60 Hz zero-fling `TouchInjector` glide swipes, auto-granted `SYSTEM_ALERT_WINDOW` overlay controls, clickable live backend status chips, and `Auto` priority selection.
 - **Quick Settings Tiles & Floating Chooser**:
-  - **Main Tile (`LongScreenshotTileService`)**: Single-tap takes a **Full Screen** capture (or stops an active scroll capture); long-press (`QS_TILE_PREFERENCES`) opens the floating **Capture Chooser** (`CaptureChooserActivity`) for Scroll Shot, Full Screen, Region Shot, Manual/Auto mode, and **Delay (`0s / 3s / 5s`)** — with descriptive QS subtitles (`Tap: Full · Hold: More`).
+  - **Main Tile (`LongScreenshotTileService`)**: Single-tap executes a customizable default action (**Full**, **Scroll**, **Region**, or **Menu** — configurable in Settings, or stops an active scroll capture); long-press (`QS_TILE_PREFERENCES`) opens the floating **Capture Chooser** (`CaptureChooserActivity`) for Scroll Shot, Full Screen, Region Shot, Manual/Auto mode, and **Delay (`0s / 3s / 5s`)** — with live descriptive QS subtitles.
   - **Region Tile (`RegionScreenshotTileService`)**: Immediate interactive freehand or aspect-locked (`Free`, `1:1`, `4:3`, `16:9`, `Full`) region cropper.
 - **Smooth Scrolling Capture (`StitchEngine` + `ScrollStitcher` + `AutoTouchGuard`)**:
   - **Auto & Manual Modes**: Continuous zero-fling glide (`Slow`, `Balanced`, `Fast`) with pipelined mid-motion sampling; yields **immediately** to Manual mode the instant you touch the screen (`FLAG_WATCH_OUTSIDE_TOUCH`), with an optional **Auto-finish at bottom** toggle.
@@ -70,10 +72,13 @@ For signed release builds, provide `keystore.properties` (`storeFile`, `storePas
 |---|---|
 | `AppPrefs.kt` / `ScrollCaptureApp.kt` | Centralized preferences (`auto_scroll`, `scroll_speed`, `trim_system_bars`, `auto_finish_bottom`, `export_format`, `save_subdir`, `delay_seconds`, editor defaults) and stale cache pruning |
 | `CaptureAction.kt` | `CaptureAction` enum & pure-Kotlin `CaptureGeometryMath` (`CaptureGeometryMathTest.kt`) |
-| `ScrollCaptureService.kt` / `AutoTouchGuard.kt` | Accessibility capture lifecycle, single-frame & scroll sessions, speed profiles, shade wait, pipelined auto-scroll, instant outside-touch handoff (`AutoTouchGuardTest.kt`) |
+| `CaptureEngine.kt` / `CaptureBackend.kt` | Backend-agnostic screenshot & scroll state machine, shade wait, pipelined auto-scroll, and instant touch handoff |
+| `ScrollCaptureService.kt` / `AutoTouchGuard.kt` | Accessibility backend, `ScreenshotObserver` assist, segmented `dispatchGesture()`, and outside-touch guard (`AutoTouchGuardTest.kt`) |
+| `ShizukuCaptureBackend.kt` / `RootCaptureBackend.kt` / `TouchInjector.kt` | Privileged Shizuku (`PrivilegedCaptureUserService`) and Root (`PrivilegedRootMain`) backends with 60 Hz touch injection & `WindowStateParser.kt` |
+| `ScreencapDecoder.kt` | Streaming zero-copy raw RGBA_8888 / PNG `/system/bin/screencap` decoder (`ScreencapDecoderTest.kt`) |
 | `CaptureOverlayController.kt` / `CountdownOverlayController.kt` / `AssistOverlayController.kt` | Draggable Monet top/bottom control pill, delayed countdown badge, and screenshot assist mini-pill |
 | `StitchEngine.kt` / `ScrollStitcher.kt` / `NativeStitchBridge.kt` | Frame alignment (`StitchEngineTest.kt`), zero-copy JNI dispatch to Rust (`rust/snapflow-native/`), Frame-1 auto-rebase, disk-backed strip spill, and exportable diagnostics (`StitchDiagnostics.kt`) |
-| `rust/snapflow-native/` | Native Rust `libsnapflow_native.so` (`AndroidBitmap_lockPixels` zero-copy RGB signature extraction, SIMD-friendly `row_diff`, and O(n) trimmed L1 matching with automatic Kotlin fallback) |
+| `rust/snapflow-native/` | Native Rust `libsnapflow_native.so` (`engine.rs`, `pixels.rs`, `lib.rs`): `AndroidBitmap_lockPixels` zero-copy RGBA chunk copy, RGB signature & luminance extraction, NEON-friendly `row_diff`, and O(n) trimmed L1 matching with automatic Kotlin fallback |
 | `RegionSelectionView.kt` / `RegionCaptureActivity.kt` | Interactive freehand/aspect-locked region capture flow |
 | `PreviewActivity.kt` / `LongCropView.kt` / `ImageEditor.kt` | Tiled viewer, 4-edge crop, Mosaic/Annotate tools, Undo/Redo, 2-finger zoom/pan, Beautify frames, visual Split lines & per-page editor |
 | `TextQrRecognizer.kt` / `OcrEngine.kt` | Offline ZXing QR/barcode recognizer + flavor-isolated OCR (`full`: ML Kit Chinese+Latin; `foss`: pure-FOSS stub) |

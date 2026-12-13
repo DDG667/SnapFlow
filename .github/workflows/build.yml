@@ -163,5 +163,5 @@ jobs:
       - name: Publish GitHub Release on tag
         uses: softprops/action-gh-release@v2
         with:
-          files: release-apks/*.apk
+          files: release-apks/**/*.apk
           generate_release_notes: true

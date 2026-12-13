@@ -33,8 +33,8 @@ android {
         // AccessibilityService.takeScreenshot() was added in Android 11.
         minSdk = 30
         targetSdk = 36
-        versionCode = 4
-        versionName = "2.2.0"
+        versionCode = 5
+        versionName = "2.3.0"
 
         if (!enableAbiSplits) {
             ndk {

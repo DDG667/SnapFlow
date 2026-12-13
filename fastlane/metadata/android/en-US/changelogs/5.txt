@@ -1,0 +1,4 @@
+* Add pure-FOSS distribution flavor (F-Droid ready) with offline ZXing QR/barcode scanning and zero proprietary SDKs
+* Disable Google Play DependencyInfo block and emit unsigned release APKs when no keystore is configured
+* Pin Rust toolchain (1.100.1) and enable locked offline builds with path remapping for reproducible native libraries
+* Add English & Simplified Chinese Fastlane store metadata, launcher icon, feature graphic, and screenshots
